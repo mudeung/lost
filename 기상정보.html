@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -316,8 +317,7 @@ footer {
 // 1. 서버 설정
 // ========================================
 
-const API_BASE =
-  "https://gwanju-weather.mudeungrescue.workers.dev";
+const API_BASE = "https://여기에-cloudflare-workers-주소";
 
 let gps = null;
 let refreshTimer = null;
@@ -343,7 +343,6 @@ function escapeHtml(value) {
 // 3. GPS 위치 확인
 // ========================================
 
-
 function locate() {
 
   if (!navigator.geolocation) {
@@ -359,24 +358,13 @@ function locate() {
 
     async position => {
 
-      const lat = position.coords.latitude;
-      const lon = position.coords.longitude;
-
-      if (
-        lat < 33 || lat > 39 ||
-        lon < 124 || lon > 132
-      ) {
-        $("location").textContent =
-          "전라도 관제 범위를 벗어난 위치입니다.";
-
-        $("connection").textContent = "지역 범위 외";
-        return;
-      }
-
-      gps = {lat, lon};
+      gps = {
+        lat: position.coords.latitude,
+        lon: position.coords.longitude
+      };
 
       $("coordinates").textContent =
-        `위도 ${lat.toFixed(5)} / 경도 ${lon.toFixed(5)}`;
+        `위도 ${gps.lat.toFixed(5)} / 경도 ${gps.lon.toFixed(5)}`;
 
       $("location").textContent =
         "GPS 위치 확인 완료";
@@ -387,21 +375,15 @@ function locate() {
 
     error => {
 
-      const messages = {
-        1:"위치 권한이 거부되었습니다.",
-        2:"현재 위치를 확인할 수 없습니다.",
-        3:"GPS 응답 시간이 초과되었습니다."
-      };
-
       $("connection").textContent = "GPS 오류";
 
       $("location").textContent =
-        messages[error.code] || "GPS 위치 확인 실패";
+        "GPS 위치를 확인할 수 없습니다.";
 
       $("localStatus").textContent = "위치 오류";
 
       $("localWarning").textContent =
-        "위치 권한을 확인하고 다시 시도하세요.";
+        "위치 권한을 허용하고 다시 시도하세요.";
 
     },
 
@@ -413,7 +395,6 @@ function locate() {
 
   );
 }
-
 
 // ========================================
 // 4. 전체 데이터 갱신
@@ -427,59 +408,24 @@ async function refreshAll() {
 
   $("connection").textContent = "조회 중";
 
-  try {
+  const results = await Promise.allSettled([
+    getWeather(),
+    getLocalWarning(),
+    getAllWarnings()
+  ]);
 
-    const results = await Promise.allSettled([
-      getWeather(),
-      getLocalWarning(),
-      getAllWarnings()
-    ]);
+  const failed = results.some(
+    result => result.status === "rejected"
+  );
 
-    // 조회 실패 항목별 오류 표시
-    results.forEach((result, index) => {
+  $("connection").textContent =
+    failed ? "일부 조회 실패" : "조회 완료";
 
-      if (result.status === "rejected") {
+  $("updated").textContent =
+    "최종 조회: " +
+    new Date().toLocaleString("ko-KR");
 
-        console.error(
-          ["날씨", "GPS 특보", "전체 특보"][index],
-          result.reason
-        );
-
-        if (index === 0) {
-          $("weather").textContent = "날씨 자료 조회 실패";
-        }
-
-        if (index === 1) {
-          $("localStatus").textContent = "조회 실패";
-          $("localWarning").textContent =
-            "특보 서버 오류 - 특보 없음으로 판단하지 않습니다.";
-        }
-
-        if (index === 2) {
-          $("allStatus").textContent = "조회 실패";
-          $("allWarning").textContent =
-            "특보 서버 오류 - 특보 없음으로 판단하지 않습니다.";
-        }
-      }
-
-    });
-
-    const failed = results.some(
-      result => result.status === "rejected"
-    );
-
-    $("connection").textContent =
-      failed ? "일부 조회 실패" : "조회 완료";
-
-    $("updated").textContent =
-      "최종 조회: " +
-      new Date().toLocaleString("ko-KR");
-
-  } finally {
-
-    busy = false;
-
-  }
+  busy = false;
 }
 
 // ========================================
@@ -518,31 +464,43 @@ async function getWeather() {
 
   });
 
-  const data = await apiFetch(
-  "https://api.open-meteo.com/v1/forecast?" +
-  params.toString()
-);
+  const response = await fetch(
+    "https://api.open-meteo.com/v1/forecast?" +
+    params.toString()
+  );
+
+  if (!response.ok) {
+    throw new Error("날씨 API 조회 실패");
+  }
+
+  const data = await response.json();
 
   const c = data.current;
   const h = data.hourly;
 
- $("temp").textContent =
-  displayValue(c.temperature_2m, "°C");
+  $("temp").textContent =
+    c.temperature_2m + "°C";
 
-$("humidity").textContent =
-  displayValue(c.relative_humidity_2m, "%");
+  $("weather").textContent =
+    weatherName(c.weather_code);
 
-$("wind").textContent =
-  displayValue(c.wind_speed_10m, " m/s");
+  $("icon").textContent =
+    weatherIcon(c.weather_code);
 
-$("rain").textContent =
-  displayValue(c.precipitation, " mm");
+  $("humidity").textContent =
+    c.relative_humidity_2m + "%";
 
-$("snow").textContent =
-  displayValue(c.snowfall, " cm");
+  $("wind").textContent =
+    c.wind_speed_10m + " m/s";
 
-$("pressure").textContent =
-  displayValue(c.surface_pressure, " hPa");
+  $("rain").textContent =
+    c.precipitation + " mm";
+
+  $("snow").textContent =
+    c.snowfall + " cm";
+
+  $("pressure").textContent =
+    c.surface_pressure + " hPa";
 
   // 현재 시각 이후 예보 검색
   const now = new Date(c.time).getTime();
@@ -614,10 +572,6 @@ $("pressure").textContent =
 
 async function getLocalWarning() {
 
-  $("localStatus").textContent = "조회 중";
-  $("localWarning").textContent =
-    "GPS 인근 특보 확인 중...";
-  
   if (!API_BASE ||
       API_BASE.includes("여기에-cloudflare")) {
 
@@ -636,10 +590,10 @@ async function getLocalWarning() {
     lon:gps.lon
   });
 
-  const data = await apiFetch(
-  API_BASE.replace(/\/$/, "") +
-  "/api/warnings/all"
-);
+  const response = await fetch(
+    API_BASE.replace(/\/$/, "") +
+    "/api/warnings?" + params
+  );
 
   if (!response.ok) {
     throw new Error("GPS 특보 서버 오류");
@@ -690,10 +644,6 @@ async function getLocalWarning() {
 // ========================================
 
 async function getAllWarnings() {
-  
-  $("allStatus").textContent = "조회 중";
-  $("allWarning").textContent =
-    "전라도 전체 특보 확인 중...";
 
   if (!API_BASE ||
       API_BASE.includes("여기에-cloudflare")) {
@@ -813,53 +763,34 @@ function renderWarnings(containerId, statusId, items) {
 // 9. Windy 지도
 // ========================================
 
-
 function showWindy() {
 
-  if (!gps) return;
+  const lat = gps.lat;
+  const lon = gps.lon;
 
-  const lat = Number(gps.lat);
-  const lon = Number(gps.lon);
+  const map =
+    "https://embed.windy.com/embed2.html" +
+    "?lat=" + lat +
+    "&lon=" + lon +
+    "&detailLat=" + lat +
+    "&detailLon=" + lon +
+    "&zoom=8" +
+    "&level=surface" +
+    "&overlay=rain" +
+    "&product=ecmwf";
 
-  if (
-    !Number.isFinite(lat) ||
-    !Number.isFinite(lon) ||
-    lat < 33 || lat > 39 ||
-    lon < 124 || lon > 132
-  ) {
-    $("mapArea").textContent =
-      "올바른 GPS 좌표가 필요합니다.";
-    return;
-  }
-
-  const map = new URL(
-    "https://embed.windy.com/embed2.html"
-  );
-
-  map.search = new URLSearchParams({
-    lat,
-    lon,
-    detailLat:lat,
-    detailLon:lon,
-    zoom:8,
-    level:"surface",
-    overlay:"rain",
-    product:"ecmwf"
-  }).toString();
-
-  const iframe = document.createElement("iframe");
-
-  iframe.title = "내 위치 Windy 기상지도";
-  iframe.loading = "lazy";
-  iframe.referrerPolicy = "strict-origin-when-cross-origin";
-  iframe.src = map.toString();
-
-  $("mapArea").replaceChildren(iframe);
+  $("mapArea").innerHTML = `
+    <iframe
+      title="내 위치 Windy 기상지도"
+      loading="lazy"
+      src="${map}">
+    </iframe>
+  `;
 
   $("windyLink").href =
     `https://www.windy.com/${lat}/${lon}?rain,${lat},${lon},8`;
-}
 
+}
 
 // ========================================
 // 10. 날씨 코드 변환
@@ -904,67 +835,39 @@ function weatherIcon(code) {
 }
 
 // ========================================
-// 11. 서버 연결 및 최초 실행 개선
+// 11. 10분 자동 갱신
 // ========================================
 
-async function checkServer() {
+function setAutoRefresh() {
 
-  try {
+  clearInterval(refreshTimer);
 
-    const data = await apiFetch(
-      `${API_BASE.replace(/\/$/, "")}/api/health`
-    );
+  if ($("autoRefresh").checked) {
 
-    if (
-      data.status !== "ok" ||
-      !data.kmaKeyConfigured
-    ) {
-      throw new Error(
-        "기상청 API 인증키 설정을 확인하세요."
-      );
-    }
+    refreshTimer = setInterval(() => {
 
-    $("connection").textContent = "서버 연결 정상";
+      if (gps && !document.hidden) {
+        refreshAll();
+      }
 
-    return true;
+    }, 600000);
 
-  } catch (error) {
-
-    $("connection").textContent = "서버 연결 실패";
-
-    console.error("Workers 상태:", error);
-
-    return false;
   }
+
 }
 
-window.addEventListener("load", async () => {
+$("autoRefresh").addEventListener(
+  "change",
+  setAutoRefresh
+);
 
-  setAutoRefresh();
+// ========================================
+// 12. 최초 실행
+// ========================================
 
-  const connected = await checkServer();
+setAutoRefresh();
 
-  if (connected) {
-    locate();
-  } else {
-    $("location").textContent =
-      "기상특보 서버 연결을 확인할 수 없습니다.";
-
-    $("localStatus").textContent = "서버 오류";
-    $("allStatus").textContent = "서버 오류";
-  }
-
-});
-
-document.addEventListener("visibilitychange", () => {
-
-  if (!document.hidden && gps) {
-    refreshAll();
-  }
-
-});
-
-
+window.addEventListener("load", locate);
 
 </script>
 </html>
