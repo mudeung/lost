@@ -408,24 +408,28 @@ async function refreshAll() {
 
   $("connection").textContent = "조회 중";
 
-  const results = await Promise.allSettled([
-    getWeather(),
-    getLocalWarning(),
-    getAllWarnings()
-  ]);
+  try {
 
-  const failed = results.some(
-    result => result.status === "rejected"
-  );
+    const results = await Promise.allSettled([
+      getWeather(),
+      getLocalWarning(),
+      getAllWarnings()
+    ]);
 
-  $("connection").textContent =
-    failed ? "일부 조회 실패" : "조회 완료";
+    const failed = results.some(
+      result => result.status === "rejected"
+    );
 
-  $("updated").textContent =
-    "최종 조회: " +
-    new Date().toLocaleString("ko-KR");
+    $("connection").textContent =
+      failed ? "일부 조회 실패" : "조회 완료";
 
-  busy = false;
+    $("updated").textContent =
+      "최종 조회: " +
+      new Date().toLocaleString("ko-KR");
+
+  } finally {
+    busy = false;
+  }
 }
 
 // ========================================
@@ -865,10 +869,21 @@ $("autoRefresh").addEventListener(
 // 12. 최초 실행
 // ========================================
 
-setAutoRefresh();
+window.addEventListener("load", async () => {
+  setAutoRefresh();
 
-window.addEventListener("load", locate);
+  const connected = await checkServer();
 
+  if (connected) {
+    locate();
+  } else {
+    $("location").textContent =
+      "기상특보 서버 연결을 확인할 수 없습니다.";
+
+    $("localStatus").textContent = "서버 오류";
+    $("allStatus").textContent = "서버 오류";
+  }
+});
 
 async function checkServer() {
   try {
