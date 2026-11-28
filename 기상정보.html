@@ -317,7 +317,7 @@ footer {
 // 1. 서버 설정
 // ========================================
 
-const API_BASE = "https://여기에-cloudflare-workers-주소";
+const API_BASE = "https://https://gwanju-weather.mudeungrescue.workers.dev";
 
 let gps = null;
 let refreshTimer = null;
@@ -869,5 +869,35 @@ setAutoRefresh();
 
 window.addEventListener("load", locate);
 
+
+async function checkServer() {
+  try {
+    const response = await fetch(
+      `${API_BASE}/api/health`
+    );
+
+    if (!response.ok) {
+      throw new Error("서버 응답 오류");
+    }
+
+    const data = await response.json();
+
+    $("connection").textContent =
+      "서버 연결 정상";
+
+    console.log("Workers 상태:", data);
+
+    return true;
+
+  } catch (error) {
+
+    $("connection").textContent =
+      "서버 연결 실패";
+
+    console.error(error);
+
+    return false;
+  }
+}  
 </script>
 </html>
