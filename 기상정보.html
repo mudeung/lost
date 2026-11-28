@@ -263,7 +263,29 @@ footer{
 //
 // 아직 서버가 없다면 빈 문자열 유지
 
-const API_BASE = "gwanju-weather.mudeungrescue.workers.dev";
+const url =
+  API_BASE + "/api/warnings?lat=" +
+  gps.lat + "&lon=" + gps.lon;
+
+const response = await fetch(url);
+const data = await response.json();
+
+if (data.status !== "verified") {
+  throw new Error(data.message || "특보 조회 실패");
+}
+
+$("warning").innerHTML = data.items.length
+  ? data.items.map(item => `
+      <div class="alert-item">
+        <b>🚨 ${escapeHtml(item.title)}</b>
+        <p>${escapeHtml(item.region)}</p>
+        <p>${escapeHtml(item.levelName)}</p>
+        <p class="small">
+          발효시각: ${escapeHtml(item.effectiveAt)}
+        </p>
+      </div>
+    `).join("")
+  : '<span class="good">현재 확인된 발효 특보 없음</span>';
  
 // ==================================
 // 2. 전역 변수
