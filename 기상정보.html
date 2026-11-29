@@ -396,13 +396,11 @@ async function checkServer() {
 // 6. GPS 위치 확인
 // ========================================
 
+
 function locate() {
-
   if (!navigator.geolocation) {
-
     $("location").textContent =
-      "GPS를 지원하지 않는 브라우저입니다.";
-
+      "이 브라우저는 GPS를 지원하지 않습니다.";
     return;
   }
 
@@ -410,9 +408,7 @@ function locate() {
   $("location").textContent = "현재 위치 확인 중...";
 
   navigator.geolocation.getCurrentPosition(
-
     async position => {
-
       gps = {
         lat: position.coords.latitude,
         lon: position.coords.longitude
@@ -422,26 +418,29 @@ function locate() {
         `위도 ${gps.lat.toFixed(5)} / 경도 ${gps.lon.toFixed(5)}`;
 
       $("location").textContent =
-        "GPS 위치 확인 완료";
+        "GPS 위치 확인 완료 · 날씨 조회 중";
 
       showWindy();
 
       await refreshAll();
-
     },
 
     error => {
+      gps = null;
 
       $("connection").textContent = "GPS 오류";
 
+      const messages = {
+        1: "위치 권한이 거부되었습니다. 브라우저 위치 권한을 허용하세요.",
+        2: "현재 위치를 확인할 수 없습니다. GPS를 확인하세요.",
+        3: "GPS 응답 시간이 초과되었습니다. 다시 시도하세요."
+      };
+
       $("location").textContent =
-        "GPS 위치를 확인할 수 없습니다.";
+        messages[error.code] || "GPS 위치 확인 실패";
 
-      $("localStatus").textContent = "위치 오류";
-
-      $("localWarning").textContent =
-        "위치 권한을 허용하고 다시 시도하세요.";
-
+      $("coordinates").textContent = "좌표 미확인";
+      $("updated").textContent = "위치 조회 실패";
     },
 
     {
@@ -449,76 +448,60 @@ function locate() {
       timeout: 20000,
       maximumAge: 60000
     }
-
   );
 }
+
 
 // ========================================
 // 7. 전체 데이터 갱신
 // ========================================
 
-async function refreshAll() {
 
+async function refreshAll() {
   if (!gps || busy) return;
 
   busy = true;
 
-  $("connection").textContent = "조회 중";
-
-  // 조회 중 상태 표시
-  $("localStatus").textContent = "조회 중";
-  $("localWarning").textContent =
-    "GPS 인근 특보 확인 중...";
-
+  $("connection").textContent = "날씨 및 특보 조회 중";
+  $("weather").textContent = "날씨 자료 조회 중...";
   $("allStatus").textContent = "조회 중";
-  $("allWarning").textContent =
-    "전라도 전체 특보 확인 중...";
+  $("allWarning").textContent = "전라도 전체 특보 확인 중...";
 
   try {
+    const results = await Promise.allSettled([
+      getWeather(),
+      getAllWarnings()
+    ]);
 
-const results = await Promise.allSettled([
-  getWeather(),
-  getAllWarnings()
-]);
-
-results.forEach((result, index) => {
-  if (result.status === "rejected") {
-    console.error(
-      ["날씨", "전체 특보"][index],
-      result.reason
-    );
-
-    if (index === 0) {
+    if (results[0].status === "rejected") {
+      console.error("날씨 조회 오류:", results[0].reason);
       $("weather").textContent = "날씨 자료 조회 실패";
     }
 
-    if (index === 1) {
+    if (results[1].status === "rejected") {
+      console.error("특보 조회 오류:", results[1].reason);
       $("allStatus").textContent = "조회 실패";
       $("allWarning").textContent =
         "특보 서버 오류 - 특보 없음으로 판단하지 않습니다.";
     }
-  }
-});
 
-const failed = results.some(
-  result => result.status === "rejected"
-);
+    const weatherOK = results[0].status === "fulfilled";
+    const warningOK = results[1].status === "fulfilled";
 
-$("connection").textContent =
-  failed ? "일부 조회 실패" : "조회 완료";
+    $("connection").textContent =
+      weatherOK && warningOK ? "조회 완료" :
+      weatherOK ? "날씨 조회 완료 / 특보 오류" :
+      warningOK ? "날씨 오류 / 특보 조회 완료" :
+      "조회 실패";
 
     $("updated").textContent =
       "최종 조회: " +
       new Date().toLocaleString("ko-KR");
 
   } finally {
-
     busy = false;
-
   }
-
 }
-
 
 // ========================================
 // 8. 실시간 날씨 조회
@@ -588,11 +571,13 @@ async function getWeather() {
     c.surface_pressure + " hPa";
 
   // 현재 시각 이후 예보
-  const now = new Date(c.time).getTime();
+  const currentHour = c.time.slice(0, 13);
 
-  let index = h.time.findIndex(
-    t => new Date(t).getTime() >= now
-  );
+let index = h.time.findIndex(
+  t => t.slice(0, 13) >= currentHour
+);
+
+if (index < 0) index = 0;
 
   if (index < 0) index = 0;
 
