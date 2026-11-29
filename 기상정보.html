@@ -476,54 +476,36 @@ async function refreshAll() {
 
   try {
 
-    const results = await Promise.allSettled([
+const results = await Promise.allSettled([
+  getWeather(),
+  getAllWarnings()
+]);
 
-      getWeather(),
-
-      getLocalWarning(),
-
-      getAllWarnings()
-
-    ]);
-
-    results.forEach((result, index) => {
-
-      if (result.status === "rejected") {
-
-        console.error(
-          ["날씨", "GPS 특보", "전체 특보"][index],
-          result.reason
-        );
-
-        if (index === 0) {
-          $("weather").textContent =
-            "날씨 자료 조회 실패";
-        }
-
-        if (index === 1) {
-          $("localStatus").textContent = "조회 실패";
-
-          $("localWarning").textContent =
-            "특보 서버 오류 - 특보 없음으로 판단하지 않습니다.";
-        }
-
-        if (index === 2) {
-          $("allStatus").textContent = "조회 실패";
-
-          $("allWarning").textContent =
-            "특보 서버 오류 - 특보 없음으로 판단하지 않습니다.";
-        }
-
-      }
-
-    });
-
-    const failed = results.some(
-      result => result.status === "rejected"
+results.forEach((result, index) => {
+  if (result.status === "rejected") {
+    console.error(
+      ["날씨", "전체 특보"][index],
+      result.reason
     );
 
-    $("connection").textContent =
-      failed ? "일부 조회 실패" : "조회 완료";
+    if (index === 0) {
+      $("weather").textContent = "날씨 자료 조회 실패";
+    }
+
+    if (index === 1) {
+      $("allStatus").textContent = "조회 실패";
+      $("allWarning").textContent =
+        "특보 서버 오류 - 특보 없음으로 판단하지 않습니다.";
+    }
+  }
+});
+
+const failed = results.some(
+  result => result.status === "rejected"
+);
+
+$("connection").textContent =
+  failed ? "일부 조회 실패" : "조회 완료";
 
     $("updated").textContent =
       "최종 조회: " +
@@ -662,57 +644,6 @@ async function getWeather() {
   }
 
   $("forecast").innerHTML = html;
-
-}
-
-// ========================================
-// 9. GPS 내 위치 특보
-// ========================================
-
-async function getLocalWarning() {
-
-  $("localStatus").textContent = "조회 중";
-  $("localWarning").textContent =
-    "GPS 인근 특보 확인 중...";
-
-  const params = new URLSearchParams({
-    lat: gps.lat,
-    lon: gps.lon
-  });
-
-  const data = await fetchJSON(
-    `${API_BASE}/api/warnings?${params}`
-  );
-
-  if (data.status !== "verified") {
-
-    throw new Error(
-      data.message || "GPS 특보 검증 실패"
-    );
-
-  }
-
-  const station = data.nearestStation;
-
-  if (station) {
-
-    $("localArea").textContent =
-      `특보구역: ${station.regionName || "-"} / ` +
-      `인근 AWS: ${station.name} / ` +
-      `${station.distanceKm}km`;
-
-  }
-
-  renderWarnings(
-    "localWarning",
-    "localStatus",
-    data.items
-  );
-
-  $("localTime").textContent =
-    "조회: " +
-    new Date(data.checkedAt || Date.now())
-      .toLocaleString("ko-KR");
 
 }
 
