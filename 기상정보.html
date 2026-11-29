@@ -636,37 +636,55 @@ if (index < 0) index = 0;
 // 10. 전라도 전체 특보
 // ========================================
 
+
 async function getAllWarnings() {
 
   $("allStatus").textContent = "조회 중";
   $("allWarning").textContent =
-    "전라도 전체 특보 확인 중...";
+    "기상청 특보 자료 확인 중...";
 
-  const data = await fetchJSON(
-    `${API_BASE}/api/warnings/all`
-  );
-
-  if (data.status !== "verified") {
-
-    throw new Error(
-      data.message || "전라도 특보 검증 실패"
+  try {
+    // Worker의 30초 제한보다 길게 설정
+    const data = await fetchJSON(
+      `${API_BASE}/api/warnings/all`,
+      35000
     );
 
+    if (data.status !== "verified") {
+      throw new Error(
+        data.message || "특보 자료 검증 실패"
+      );
+    }
+
+    if (!Array.isArray(data.items)) {
+      throw new Error("특보 데이터 형식 오류");
+    }
+
+    renderWarnings(
+      "allWarning",
+      "allStatus",
+      data.items
+    );
+
+    $("allTime").textContent =
+      "광주 · 전남 · 전북 / 조회: " +
+      new Date(data.checkedAt || Date.now())
+        .toLocaleString("ko-KR");
+
+  } catch (error) {
+
+    console.error("특보 조회 오류:", error);
+
+    $("allStatus").textContent = "조회 실패";
+
+    $("allWarning").textContent =
+      error.name === "AbortError"
+        ? "특보 서버 응답 시간 초과. 잠시 후 다시 조회하세요."
+        : "특보 조회 실패: " + error.message;
+
+    throw error;
   }
-
-  renderWarnings(
-    "allWarning",
-    "allStatus",
-    data.items
-  );
-
-  $("allTime").textContent =
-    "광주 · 전남 · 전북 / 조회: " +
-    new Date(data.checkedAt || Date.now())
-      .toLocaleString("ko-KR");
-
-}
-  
+} 
 
 // ========================================
 // 11. 특보 화면 공통 출력
