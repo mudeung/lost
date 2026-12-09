@@ -1638,8 +1638,10 @@ if (weatherOK) {
 최종 기상자료 수신: ${formatTime(weatherLastSuccessAt)}`
   );
 
-  // AI 기상 분석
+// AI 기상 분석
+if (latestWeather) {
   runAIAnalysis();
+}
 
 } else {
 
