@@ -696,6 +696,20 @@ footer {
   </p>
 </section>
 
+<!-- 기상자료 출력 -->
+<section class="card">
+  <h2>🖨️ 기상관제 자료 출력</h2>
+
+  <p class="small">
+    현재 기상정보, GPS 위치, 기상특보,
+    AI 분석 및 무등산 위험관제 자료를 출력합니다.
+  </p>
+
+  <button onclick="printWeatherReport()">
+    🖨️ 전체 기상자료 A4 출력
+  </button>
+</section>
+
 <!-- 자동갱신 -->
 <section class="card">
   <h2>⚙️ 자동 조회 설정</h2>
@@ -986,7 +1000,138 @@ await refreshAll();
   );
 
 }
-  
+
+// ========================================
+// 17. 기상관제 자료 프린터 출력
+// ========================================
+
+function printWeatherReport() {
+
+  const printArea = document.querySelector(".container");
+
+  if (!printArea) return;
+
+  const printWindow = window.open(
+    "",
+    "_blank",
+    "width=1000,height=800"
+  );
+
+  if (!printWindow) {
+    alert("팝업이 차단되었습니다. 팝업을 허용해주세요.");
+    return;
+  }
+
+  const printHTML = `
+    <!DOCTYPE html>
+    <html lang="ko">
+    <head>
+      <meta charset="UTF-8">
+      <title>광주전남 기상관제 보고서</title>
+
+      <style>
+        body {
+          font-family: Arial, sans-serif;
+          color: #111;
+          padding: 15px;
+          line-height: 1.6;
+        }
+
+        h1 {
+          text-align: center;
+          font-size: 23px;
+          border-bottom: 2px solid #222;
+          padding-bottom: 12px;
+        }
+
+        h2 {
+          font-size: 17px;
+          border-bottom: 1px solid #999;
+          padding-bottom: 5px;
+        }
+
+        .card {
+          border: 1px solid #aaa;
+          border-radius: 8px;
+          padding: 12px;
+          margin-bottom: 15px;
+          break-inside: avoid;
+        }
+
+        .metric {
+          border: 1px solid #ddd;
+          padding: 8px;
+          margin: 5px;
+        }
+
+        .grid {
+          display: grid;
+          grid-template-columns: repeat(2, 1fr);
+        }
+
+        .status {
+          border: 1px solid #aaa;
+          padding: 3px 8px;
+        }
+
+        button,
+        iframe,
+        footer,
+        #mapArea,
+        #windyLink,
+        #autoRefresh {
+          display: none !important;
+        }
+
+        * {
+          color: #111 !important;
+          background: white !important;
+          box-shadow: none !important;
+        }
+
+        .muted,
+        .small {
+          color: #444 !important;
+        }
+
+        @page {
+          size: A4;
+          margin: 12mm;
+        }
+
+        @media print {
+          .card {
+            break-inside: avoid;
+          }
+        }
+      </style>
+    </head>
+
+    <body>
+
+      <h1>🌦 광주전남 기상관제 보고서</h1>
+
+      <p>
+        출력 시각: ${new Date().toLocaleString("ko-KR")}
+      </p>
+
+      ${printArea.innerHTML}
+
+    </body>
+    </html>
+  `;
+
+  printWindow.document.open();
+  printWindow.document.write(printHTML);
+  printWindow.document.close();
+
+  printWindow.onload = function() {
+    printWindow.focus();
+    printWindow.print();
+  };
+
+}
+
 // ========================================
 // 6. 날씨 API URL 생성
 // ========================================
