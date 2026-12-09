@@ -1067,10 +1067,17 @@ footer {
 // 기존 서버 주소 유지
 // 기존 프로젝트에 선언된 API_BASE가 있으면 그대로 사용
 const APP_CONFIG = {
-  apiBase:
-    typeof API_BASE !== "undefined"
-      ? API_BASE
-      : "",
+  apiBase: "https://gwanju-weather.mudeungrescue.workers.dev",
+
+  weatherApi:
+    "https://api.open-meteo.com/v1/forecast",
+
+  refreshInterval: 10 * 60 * 1000,
+
+  requestTimeout: 20000,
+
+  forecastHours: 12
+};
 
   weatherApi:
     typeof WEATHER_API !== "undefined"
