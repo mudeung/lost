@@ -3845,7 +3845,18 @@ console.log(
       result
     );
 
-    
+// ====================================
+// Cohere 실제 응답 구조 상세 확인
+// ====================================
+
+console.log("[Cohere 응답 전체 구조]", {
+  keys: Object.keys(result),
+  success: result.success,
+  status: result.status,
+  analysis: result.analysis,
+  data: result.data,
+  result: result.result
+});
 
     // ====================================
     // 8. 서버 응답 검증 및 정규화
