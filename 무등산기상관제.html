@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101827">
-<title>🌦 광주·전남 무등산 통합 기상관제</title>
+<title>🌦 전남·광주 무등산 통합 기상관제</title>
 
 <style>
 
@@ -508,7 +508,7 @@ footer {
 <header class="main-header">
   <div class="header-left">
     <div class="system-label">WEATHER DISASTER MONITORING SYSTEM</div>
-    <h1>🌦 광주·전남 무등산 통합 기상관제</h1>
+    <h1>🌦 전남·광주 무등산 통합 기상관제</h1>
     <div class="muted">
       GPS 실시간 기상정보 · 기상특보 · 무등산 재난위험 분석
     </div>
@@ -853,7 +853,7 @@ footer {
   </div>
 
   <p class="small" id="allTime">
-    광주 · 전남 · 전북 통합 특보
+    전남 · 광주 · 전북 통합 특보
   </p>
 </section>
 
@@ -1211,7 +1211,7 @@ function printWeatherReport() {
     <html lang="ko">
     <head>
       <meta charset="UTF-8">
-      <title>광주전남 기상관제 보고서</title>
+      <title>전남광주 무등산 기상관제 상황판단</title>
 
       <style>
         body {
@@ -1293,7 +1293,7 @@ function printWeatherReport() {
 
     <body>
 
-      <h1>🌦 광주전남 기상관제 보고서</h1>
+      <h1>🌦 전남광주 무등산 기상관제 상황판단</h1>
 
       <p>
         출력 시각: ${new Date().toLocaleString("ko-KR")}
@@ -1563,7 +1563,7 @@ async function getAllWarnings() {
 
     setText(
       "allTime",
-      "광주 · 전남 · 전북 / 조회: " +
+      "전남 · 광주 · 전북 / 조회: " +
       formatTime(data.checkedAt || Date.now())
     );
 
@@ -1904,7 +1904,7 @@ function runAIAnalysis() {
     // 종합 브리핑
     setText(
       "aiSummary",
-      `현재 광주·전남 GPS 기준 기온은 ${temp}℃이며 습도 ${humidity}%, 풍속 ${wind}m/s입니다. 향후 시간별 예보에서는 최저 ${minTemp}℃, 최고 ${maxTemp}℃가 예상됩니다. 자체 기상 위험도는 ${level}(${score}점)으로 분석됩니다.`
+      `현재 전남·광주 GPS 기준 기온은 ${temp}℃이며 습도 ${humidity}%, 풍속 ${wind}m/s입니다. 향후 시간별 예보에서는 최저 ${minTemp}℃, 최고 ${maxTemp}℃가 예상됩니다. 자체 기상 위험도는 ${level}(${score}점)으로 분석됩니다.`
     );
 
     // 강수 및 적설
@@ -2236,7 +2236,7 @@ async function runParkAnalysis() {
           item.area
         ].join(" ");
 
-        return /광주|전남|전라남도|무등산/.test(text);
+        return /전남|광주|전라남도|무등산/.test(text);
 
       });
 
