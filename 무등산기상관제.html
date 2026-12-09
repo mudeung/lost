@@ -3859,22 +3859,18 @@ console.log("[Cohere 응답 전체 구조]", {
 });
 
 
-// ====================================
+// ========================================
 // 8. Cohere 분석 결과 추출 및 검증
-// ====================================
+// ========================================
 
-// 서버 응답 기본 검증
 if (
   !result ||
   typeof result !== "object" ||
   Array.isArray(result)
 ) {
-  throw new Error(
-    "Cohere 서버 응답 형식 오류"
-  );
+  throw new Error("Cohere 서버 응답 형식 오류");
 }
 
-// 서버 명시적 실패 확인
 if (result.success === false) {
   throw new Error(
     result.message ||
@@ -3883,91 +3879,137 @@ if (result.success === false) {
   );
 }
 
-// 다양한 서버 응답 구조 지원
+// 다양한 Workers 응답 구조 지원
 const candidates = [
   result.analysis,
   result.data?.analysis,
   result.result?.analysis,
+  result.data?.result,
+  result.result,
   result.data,
-  result.result
+  result
 ];
 
-// 실제 분석 필드가 존재하는 객체 선택
+// 실제 분석 데이터가 포함된 객체 검색
+const analysisKeys = [
+  "overall_level",
+  "overallLevel",
+  "risk_level",
+  "riskLevel",
+  "summary",
+  "precipitation",
+  "regionalAnalysis",
+  "temperature",
+  "temperatureAnalysis",
+  "majorRisks",
+  "hazards",
+  "conclusion",
+  "mudeung",
+  "mudeungAnalysis",
+  "parkAnalysis",
+  "official_warning",
+  "warningStatus",
+  "advice",
+  "safetyAdvice",
+  "limitations",
+  "dataLimitations"
+];
+
 const a = candidates.find(item =>
   item &&
   typeof item === "object" &&
   !Array.isArray(item) &&
-  (
-    "overall_level" in item ||
-    "overallLevel" in item ||
-    "risk_level" in item ||
-    "summary" in item ||
-    "precipitation" in item ||
-    "temperature" in item ||
-    "hazards" in item ||
-    "mudeung" in item ||
-    "official_warning" in item ||
-    "advice" in item ||
-    "limitations" in item
+  analysisKeys.some(key =>
+    Object.prototype.hasOwnProperty.call(item, key)
   )
 );
 
-// 분석 데이터 누락 확인
 if (!a) {
-  console.error(
-    "[Cohere 분석 데이터 누락]",
-    result
-  );
+  console.error("[Cohere 분석 데이터 누락]", result);
 
   throw new Error(
-    "Cohere 분석 결과 필드를 찾을 수 없습니다."
+    "분석 결과 필드를 찾을 수 없습니다. " +
+    "Workers 응답 구조를 확인하세요."
   );
 }
 
-// 최종 분석 데이터 확인
-console.log(
-  "[Cohere 분석 결과]",
-  a
-);
+latestCohereAnalysis = a;
 
-// ====================================
-// Cohere 실제 분석 필드명 확인
-// ====================================
+console.log("[Cohere 분석 결과]", a);
+console.log("[Cohere 분석 필드]", Object.keys(a));
 
-console.log(
-  "[Cohere 분석 필드 목록]",
-  Object.keys(a)
-);
 
-console.log(
-  "[Cohere 상세 분석 데이터]",
-  {
-    overall_level: a.overall_level,
-    confidence: a.confidence,
-    summary: a.summary,
-    precipitation: a.precipitation,
-    temperature: a.temperature,
-    hazards: a.hazards,
-    mudeung: a.mudeung,
-    official_warning: a.official_warning,
-    advice: a.advice,
-    limitations: a.limitations
+// ========================================
+// 9. 분석 결과 공통 출력 함수
+// ========================================
+
+function formatAnalysis(value) {
+
+  if (
+    value === null ||
+    value === undefined ||
+    value === ""
+  ) {
+    return "해당 분석 항목 응답 없음";
   }
-);
-    
-    // ====================================
-    // 9. 분석 결과 저장
-    // ====================================
 
-    latestCohereAnalysis = a;
+  if (Array.isArray(value)) {
 
-    // ====================================
-    // 10. 종합 위험도 표시
-    // ====================================
+    if (!value.length) {
+      return "해당 분석 항목 없음";
+    }
+
+    return value.map((item, index) => {
+
+      if (
+        item !== null &&
+        typeof item === "object"
+      ) {
+        return (
+          `${index + 1}. ` +
+          Object.entries(item)
+            .map(([key, val]) =>
+              `${key}: ${
+                typeof val === "object"
+                  ? JSON.stringify(val)
+                  : String(val ?? "")
+              }`
+            )
+            .join("\n")
+        );
+      }
+
+      return `${index + 1}. ${String(item)}`;
+
+    }).join("\n\n");
+  }
+
+  if (typeof value === "object") {
+
+    return Object.entries(value)
+      .map(([key, val]) =>
+        `${key}: ${
+          typeof val === "object"
+            ? JSON.stringify(val, null, 2)
+            : String(val ?? "")
+        }`
+      )
+      .join("\n");
+
+  }
+
+  return String(value);
+}
+
+
+// ========================================
+// 10. 종합 위험도 및 신뢰도
+// ========================================
 
 const level =
   a.overall_level ??
   a.overallLevel ??
+  a.risk_level ??
   a.riskLevel ??
   "판단불가";
 
@@ -3986,121 +4028,88 @@ setText(
 
 setText(
   "cohereConfidence",
-  a.confidence
-    ? `분석 신뢰도: ${a.confidence}`
+  a.confidence != null
+    ? `분석 신뢰도: ${formatAnalysis(a.confidence)}`
     : "분석 신뢰도: 서버 미제공"
 );
 
 
-// ====================================
-// 11. Cohere 상세 분석 결과 정규화
-// ====================================
+// ========================================
+// 11. 실제 서버 필드와 HTML 요소 매핑
+// ========================================
 
-const formatAnalysis = value => {
+const outputMappings = {
 
-  if (
-    value === null ||
-    value === undefined ||
-    value === ""
-  ) {
-    return "해당 분석 항목 응답 없음";
-  }
+  coherePrecip: [
+    "precipitation",
+    "precipitationAnalysis",
+    "regionalAnalysis"
+  ],
 
-  if (Array.isArray(value)) {
-    return value.length
-      ? value.map((item, index) => {
-          if (
-            typeof item === "object" &&
-            item !== null
-          ) {
-            return `${index + 1}. ${
-              Object.entries(item)
-                .map(([key, val]) =>
-                  `${key}: ${
-                    typeof val === "object"
-                      ? JSON.stringify(val)
-                      : val
-                  }`
-                )
-                .join("\n")
-            }`;
-          }
+  cohereTemperature: [
+    "temperature",
+    "temperatureAnalysis",
+    "temperatureChange"
+  ],
 
-          return `${index + 1}. ${item}`;
-        }).join("\n")
-      : "해당 분석 항목 없음";
-  }
+  cohereHazards: [
+    "hazards",
+    "hazardAnalysis",
+    "majorRisks"
+  ],
 
-  if (typeof value === "object") {
-    return Object.entries(value)
-      .map(([key, val]) =>
-        `${key}: ${
-          typeof val === "object"
-            ? JSON.stringify(val)
-            : val
-        }`
-      )
-      .join("\n");
-  }
+  cohereMudeung: [
+    "mudeung",
+    "mudeungAnalysis",
+    "parkAnalysis"
+  ],
 
-  return String(value);
-};
+  cohereWarning: [
+    "official_warning",
+    "officialWarning",
+    "warningStatus"
+  ],
 
-// ====================================
-// 실제 서버 응답 필드 연결
-// ====================================
+  cohereAdvice: [
+    "advice",
+    "safetyAdvice",
+    "recommendations"
+  ],
 
-const outputFields = {
-
-  cohereSummary: "summary",
-
-  coherePrecip: "regionalAnalysis",
-
-  cohereTemperature: "majorRisks",
-
-  cohereHazards: "conclusion",
-
-  cohereMudeung: "conclusion",
-
-  cohereWarning: "warningStatus",
-
-  cohereAdvice: "safetyAdvice",
-
-  cohereLimitations: "dataLimitations"
+  cohereLimitations: [
+    "limitations",
+    "dataLimitations"
+  ]
 
 };
 
-for (const [elementId, field] of
-  Object.entries(outputFields)) {
 
-  const value = a[field];
+// 실제 분석 객체에서 필드 검색
+function findAnalysisField(keys) {
 
-  setText(
-    elementId,
+  for (const key of keys) {
 
-    value == null || value === ""
-      ? "해당 분석 항목 응답 없음"
-      : Array.isArray(value)
-        ? value.map(item =>
-            typeof item === "object"
-              ? Object.entries(item)
-                  .map(([key, val]) => `${key}: ${val}`)
-                  .join("\n")
-              : String(item)
-          ).join("\n\n")
-        : typeof value === "object"
-          ? JSON.stringify(value, null, 2)
-          : String(value)
-  );
+    if (
+      Object.prototype.hasOwnProperty.call(a, key) &&
+      a[key] !== null &&
+      a[key] !== undefined &&
+      a[key] !== ""
+    ) {
+      return a[key];
+    }
+
+  }
+
+  return null;
 
 }
 
-// ====================================
-// 화면 출력
-// ====================================
 
-for (const [elementId, value] of
-  Object.entries(outputFields)) {
+// HTML에 분석 결과 출력
+for (const [elementId, keys] of
+  Object.entries(outputMappings)) {
+
+  const value = findAnalysisField(keys);
 
   setText(
     elementId,
@@ -4109,15 +4118,90 @@ for (const [elementId, value] of
 
 }
 
-// 종합 결론은 기존 브리핑에 포함
-if (a.conclusion) {
 
-  setText(
-    "cohereSummary",
-    `${formatAnalysis(a.summary)}\n\n[종합 결론]\n${formatAnalysis(a.conclusion)}`
-  );
+// ========================================
+// 12. 종합 브리핑 구성
+// ========================================
+
+const summary = findAnalysisField([
+  "summary",
+  "overall_summary",
+  "weatherSummary"
+]);
+
+const conclusion = findAnalysisField([
+  "conclusion",
+  "overall_conclusion"
+]);
+
+let finalSummary = formatAnalysis(summary);
+
+if (
+  conclusion !== null &&
+  conclusion !== summary
+) {
+
+  finalSummary +=
+    "\n\n[AI 종합 결론]\n" +
+    formatAnalysis(conclusion);
 
 }
+
+setText(
+  "cohereSummary",
+  finalSummary
+);
+
+
+// ========================================
+// 13. 분석 결과 정상 출력 검증
+// ========================================
+
+const outputIds = [
+  "cohereSummary",
+  "coherePrecip",
+  "cohereTemperature",
+  "cohereHazards",
+  "cohereMudeung",
+  "cohereWarning",
+  "cohereAdvice",
+  "cohereLimitations"
+];
+
+const outputCheck = outputIds.map(id => ({
+  id,
+  exists: !!$(id),
+  length: $(id)?.textContent?.length || 0
+}));
+
+console.table(outputCheck);
+
+const hasSummary =
+  summary !== null ||
+  conclusion !== null;
+
+if (!hasSummary) {
+  throw new Error(
+    "Cohere 응답에 종합 브리핑 데이터가 없습니다."
+  );
+}
+
+setText(
+  "cohereStatus",
+  "분석 완료"
+);
+
+setText(
+  "cohereUpdated",
+  `Cohere AI 분석 완료 / ${formatTime()} / 모델 ${
+    result.model || result.data?.model || "미확인"
+  }`
+);
+
+console.log(
+  "[Cohere 분석 정상 완료]",
+  formatTime()
+);
 
     // ====================================
     // 12. 최종 정상 수신 상태
