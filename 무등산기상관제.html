@@ -1297,7 +1297,7 @@ async function fetchJSON(url, timeout = 20000) {
 
 
 // ========================================
-// 7-1. Workers 응답 진단 및 검증
+// 7-1. Workers 응답 검증 및 표준화
 // ========================================
 
 async function fetchWarningResponse() {
@@ -1309,25 +1309,30 @@ async function fetchWarningResponse() {
 
   console.log("[기상특보 서버 원본 응답]", response);
 
-  console.log("[기상특보 응답 필드]", {
-    status: response.status,
-    keys: Object.keys(response),
-    itemsType: Array.isArray(response.items)
-      ? "array"
-      : typeof response.items
-  });
-
+  // 실제 Workers 응답 형식 검증
   if (
-    response.status !== "verified" ||
-    !Array.isArray(response.items)
+    response.success !== true ||
+    !Array.isArray(response.warnings)
   ) {
     throw new Error(
-      "서버 응답 검증 실패: " +
+      "기상특보 서버 응답 검증 실패: " +
       JSON.stringify(response)
     );
   }
 
-  return response;
+  // 기존 HTML에서 사용하는 형식으로 변환
+  const normalized = {
+    status: "verified",
+    items: response.warnings,
+    total: response.total,
+    region: response.region,
+    updatedAt: response.updatedAt,
+    service: response.service
+  };
+
+  console.log("[기상특보 표준화 완료]", normalized);
+
+  return normalized;
 }
   
 // ========================================
