@@ -3448,6 +3448,33 @@ let latestCohereAnalysis = null;
 
 async function runCohereAnalysis() {
 
+const result = await response.json();
+
+// ========================================
+// Cohere 서버 응답 진단
+// ========================================
+
+console.log("[Cohere 전체 서버 응답]", result);
+
+console.log("[Cohere 응답 구조]", {
+  success: result?.success,
+  provider: result?.provider,
+  model: result?.model,
+  hasData: !!result?.data,
+  hasAnalysis: !!result?.analysis,
+  analysisType: typeof result?.analysis,
+  analysisKeys:
+    result?.analysis &&
+    typeof result.analysis === "object"
+      ? Object.keys(result.analysis)
+      : []
+});
+
+// ========================================
+// 기존 응답 검증 코드 계속 실행
+// ========================================
+
+
   if (cohereBusy) return;
 
   if (!latestParkWeather) {
