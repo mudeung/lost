@@ -220,6 +220,55 @@ footer {
   </p>
 </section>
 
+<!-- 무료 AI 기상분석 -->
+<section class="card" id="aiWeatherCard">
+  <div class="row">
+    <h2>🤖 AI 기상 종합 분석</h2>
+    <span class="status" id="aiStatus">분석 대기</span>
+  </div>
+
+  <div id="aiRisk" style="font-size:27px;font-weight:bold;margin:16px 0">
+    분석 대기
+  </div>
+
+  <div class="metric">
+    <div class="muted">📋 종합 기상 브리핑</div>
+    <p id="aiSummary">기상자료 조회 후 자동 분석합니다.</p>
+  </div>
+
+  <div class="metric" style="margin-top:10px">
+    <div class="muted">🌧️ 강수·적설 전망</div>
+    <p id="aiPrecip">분석 대기</p>
+  </div>
+
+  <div class="metric" style="margin-top:10px">
+    <div class="muted">🌡️ 기온 및 기상 변화</div>
+    <p id="aiTemperature">분석 대기</p>
+  </div>
+
+  <div class="metric" style="margin-top:10px">
+    <div class="muted">🚨 위험요인 및 기상특보</div>
+    <p id="aiHazard">분석 대기</p>
+  </div>
+
+  <div class="metric" style="margin-top:10px">
+    <div class="muted">🛡️ 안전 대응 권고</div>
+    <p id="aiAdvice">분석 대기</p>
+  </div>
+
+  <div class="metric" style="margin-top:10px">
+    <div class="muted">📊 종합 위험도</div>
+    <b id="aiLevel">평가 대기</b>
+    <p class="small" id="aiScore">분석 점수 대기</p>
+  </div>
+
+  <p class="small" id="aiUpdated">분석 시각 대기</p>
+
+  <button class="secondary" onclick="runAIAnalysis()">
+    AI 기상 재분석
+  </button>
+</section>
+
 <!-- 눈비 -->
 <section class="card">
   <h2>❄️ 눈·비 예보</h2>
@@ -452,56 +501,103 @@ function locate() {
 }
 
 
-// ========================================
-// 7. 전체 데이터 갱신
-// ========================================
 
+// ========================================
+// 전체 데이터 및 무료 AI 자동 갱신
+// ========================================
 
 async function refreshAll() {
+
   if (!gps || busy) return;
 
   busy = true;
 
-  $("connection").textContent = "날씨 및 특보 조회 중";
+  $("connection").textContent = "기상정보 조회 중";
   $("weather").textContent = "날씨 자료 조회 중...";
   $("allStatus").textContent = "조회 중";
-  $("allWarning").textContent = "전라도 전체 특보 확인 중...";
+  $("allWarning").textContent = "기상특보 확인 중...";
 
   try {
+
     const results = await Promise.allSettled([
       getWeather(),
       getAllWarnings()
     ]);
 
-    if (results[0].status === "rejected") {
-      console.error("날씨 조회 오류:", results[0].reason);
-      $("weather").textContent = "날씨 자료 조회 실패";
+    // 날씨 데이터 저장
+    if (results[0].status === "fulfilled") {
+
+      latestWeather = results[0].value;
+      latestWarnings = results[1].value;
+
+    } else {
+
+      console.error(
+        "날씨 조회 오류:",
+        results[0].reason
+      );
+
+      $("weather").textContent = "날씨 조회 실패";
     }
 
-    if (results[1].status === "rejected") {
-      console.error("특보 조회 오류:", results[1].reason);
+    // 특보 데이터 저장
+    if (results[1].status === "fulfilled") {
+
+      latestWarnings = results[1].value;
+
+    } else {
+
+      latestWarnings = null;
+
+      console.error(
+        "특보 조회 오류:",
+        results[1].reason
+      );
+
       $("allStatus").textContent = "조회 실패";
+
       $("allWarning").textContent =
-        "특보 서버 오류 - 특보 없음으로 판단하지 않습니다.";
+        "특보 조회 실패 - 특보 없음으로 판단하지 않습니다.";
     }
 
-    const weatherOK = results[0].status === "fulfilled";
-    const warningOK = results[1].status === "fulfilled";
+    const weatherOK =
+      results[0].status === "fulfilled";
+
+    const warningOK =
+      results[1].status === "fulfilled";
+
+    // 무료 AI 자동 분석
+    if (weatherOK) {
+
+      runAIAnalysis();
+
+    } else {
+
+      $("aiStatus").textContent = "분석 불가";
+
+      $("aiSummary").textContent =
+        "최신 날씨 자료가 없어 분석할 수 없습니다.";
+
+    }
 
     $("connection").textContent =
-      weatherOK && warningOK ? "조회 완료" :
-      weatherOK ? "날씨 조회 완료 / 특보 오류" :
-      warningOK ? "날씨 오류 / 특보 조회 완료" :
-      "조회 실패";
+      weatherOK && warningOK
+        ? "조회 및 AI 분석 완료"
+        : weatherOK
+          ? "날씨 완료 / 특보 오류"
+          : "조회 실패";
 
     $("updated").textContent =
       "최종 조회: " +
       new Date().toLocaleString("ko-KR");
 
   } finally {
+
     busy = false;
+
   }
 }
+
 
 // ========================================
 // 8. 실시간 날씨 조회
@@ -577,8 +673,6 @@ let index = h.time.findIndex(
   t => t.slice(0, 13) >= currentHour
 );
 
-if (index < 0) index = 0;
-
   if (index < 0) index = 0;
 
   const pop = h.precipitation_probability[index] ?? 0;
@@ -630,6 +724,30 @@ if (index < 0) index = 0;
 
   $("forecast").innerHTML = html;
 
+// AI 분석 엔진으로 전달할 자료
+return {
+  current: c,
+
+  hourly: {
+    time: h.time.slice(index, index + 12),
+
+    temperature:
+      h.temperature_2m.slice(index, index + 12),
+
+    precipitationProbability:
+      h.precipitation_probability.slice(index, index + 12),
+
+    precipitation:
+      h.precipitation.slice(index, index + 12),
+
+    snowfall:
+      h.snowfall.slice(index, index + 12),
+
+    weatherCode:
+      h.weather_code.slice(index, index + 12)
+  }
+};
+
 }
 
 // ========================================
@@ -660,16 +778,20 @@ async function getAllWarnings() {
       throw new Error("특보 데이터 형식 오류");
     }
 
-    renderWarnings(
-      "allWarning",
-      "allStatus",
-      data.items
-    );
 
-    $("allTime").textContent =
-      "광주 · 전남 · 전북 / 조회: " +
-      new Date(data.checkedAt || Date.now())
-        .toLocaleString("ko-KR");
+renderWarnings(
+  "allWarning",
+  "allStatus",
+  data.items
+);
+
+$("allTime").textContent =
+  "광주 · 전남 · 전북 / 조회: " +
+  new Date(data.checkedAt || Date.now())
+    .toLocaleString("ko-KR");
+
+return data.items;
+
 
   } catch (error) {
 
@@ -685,6 +807,255 @@ async function getAllWarnings() {
     throw error;
   }
 } 
+
+
+// ========================================
+// 17. 무료 AI 기상분석 엔진
+// 외부 AI API 및 API 키 불필요
+// ========================================
+
+let latestWeather = null;
+let latestWarnings = null;
+let aiBusy = false;
+
+function analyzeFreeAI(weather, warnings) {
+
+  const c = weather.current;
+  const h = weather.hourly;
+
+  const pop = h.precipitationProbability || [];
+  const rain = h.precipitation || [];
+  const snow = h.snowfall || [];
+  const temps = h.temperature || [];
+  const codes = h.weatherCode || [];
+
+  const maxPop = Math.max(0, ...pop);
+  const totalRain = rain.reduce((a, b) => a + (Number(b) || 0), 0);
+  const totalSnow = snow.reduce((a, b) => a + (Number(b) || 0), 0);
+
+  const maxTemp = temps.length ? Math.max(...temps) : c.temperature_2m;
+  const minTemp = temps.length ? Math.min(...temps) : c.temperature_2m;
+
+  const wind = Number(c.wind_speed_10m) || 0;
+  const temp = Number(c.temperature_2m) || 0;
+  const humidity = Number(c.relative_humidity_2m) || 0;
+
+  let score = 0;
+  const hazards = [];
+  const advice = [];
+
+  // 1. 강수 위험
+  if (maxPop >= 80) {
+    score += 2;
+    hazards.push("강수확률이 높은 시간대가 있습니다.");
+    advice.push("우산과 우천 대비 장비를 준비하세요.");
+  } else if (maxPop >= 50) {
+    score += 1;
+    hazards.push("강수 가능성이 있습니다.");
+    advice.push("외출 전 강수 예보를 확인하세요.");
+  }
+
+  if (totalRain >= 20) {
+    score += 2;
+    hazards.push("12시간 누적 예상 강수량이 많습니다.");
+    advice.push("배수시설과 저지대 침수 가능성을 점검하세요.");
+  } else if (totalRain >= 10) {
+    score += 1;
+    hazards.push("강수량 증가가 예상됩니다.");
+  }
+
+  // 2. 적설 위험
+  if (totalSnow >= 5) {
+    score += 3;
+    hazards.push("눈이 많이 쌓일 가능성이 있습니다.");
+    advice.push("도로 결빙과 보행자 미끄럼 사고에 주의하세요.");
+  } else if (totalSnow >= 1) {
+    score += 1;
+    hazards.push("적설 가능성이 있습니다.");
+    advice.push("교량과 그늘진 도로의 결빙에 주의하세요.");
+  }
+
+  // 3. 강풍 위험
+  if (wind >= 14) {
+    score += 3;
+    hazards.push("강한 바람이 관측되고 있습니다.");
+    advice.push("야외 작업과 낙하물에 주의하세요.");
+  } else if (wind >= 10) {
+    score += 2;
+    hazards.push("풍속이 다소 강합니다.");
+    advice.push("간판과 시설물의 고정 상태를 점검하세요.");
+  } else if (wind >= 7) {
+    score += 1;
+    hazards.push("바람이 강해질 수 있습니다.");
+  }
+
+  // 4. 한파 및 저온
+  if (temp <= -12 || minTemp <= -12) {
+    score += 3;
+    hazards.push("강한 추위가 예상됩니다.");
+    advice.push("수도관 동파와 저체온증에 대비하세요.");
+  } else if (temp <= -5 || minTemp <= -5) {
+    score += 2;
+    hazards.push("낮은 기온이 예상됩니다.");
+    advice.push("방한 장비를 준비하고 도로 결빙에 주의하세요.");
+  }
+
+  // 5. 폭염
+  if (temp >= 35 || maxTemp >= 35) {
+    score += 3;
+    hazards.push("매우 높은 기온이 예상됩니다.");
+    advice.push("야외활동을 줄이고 수분을 충분히 섭취하세요.");
+  } else if (temp >= 33 || maxTemp >= 33) {
+    score += 2;
+    hazards.push("높은 기온이 예상됩니다.");
+    advice.push("장시간 야외활동을 피하고 온열질환에 주의하세요.");
+  }
+
+  // 6. 뇌우
+  if (codes.some(code => [95, 96, 99].includes(Number(code)))) {
+    score += 3;
+    hazards.push("예보에 뇌우 코드가 포함되어 있습니다.");
+    advice.push("낙뢰 발생 시 야외활동을 중단하고 안전한 실내로 이동하세요.");
+  }
+
+  // 7. 기상특보
+  const verifiedWarnings = Array.isArray(warnings)
+    ? warnings
+    : null;
+
+  if (verifiedWarnings && verifiedWarnings.length > 0) {
+    score += 3;
+    hazards.push(
+      `검증된 기상특보 ${verifiedWarnings.length}건이 확인되었습니다.`
+    );
+    advice.push("특보 지역과 발효 시각을 확인하고 기상청 안전 지침을 따르세요.");
+  } else if (warnings === null) {
+    hazards.push("기상특보 자료 확인 불가: 특보 상태를 판단할 수 없습니다.");
+  }
+
+  // 위험도 구분
+  let level = "평상시";
+  let color = "#56d6a0";
+
+  if (score >= 7) {
+    level = "위험";
+    color = "#ff6262";
+  } else if (score >= 4) {
+    level = "주의";
+    color = "#ff9f43";
+  } else if (score >= 2) {
+    level = "관심";
+    color = "#ffd166";
+  }
+
+  if (hazards.length === 0) {
+    hazards.push("현재 입력된 자료에서 주요 위험요인이 감지되지 않았습니다.");
+  }
+
+  if (advice.length === 0) {
+    advice.push("일반적인 야외활동은 가능하나 최신 기상정보를 확인하세요.");
+  }
+
+  // 종합 브리핑
+  const summary =
+    `현재 기온 ${temp}℃, 습도 ${humidity}%, 풍속 ${wind}m/s입니다. ` +
+    `향후 12시간 강수확률 최대 ${maxPop}%, ` +
+    `예상 강수량 합계 ${totalRain.toFixed(1)}mm, ` +
+    `예상 적설량 합계 ${totalSnow.toFixed(1)}cm입니다. ` +
+    `자동 기상분석 결과 위험도는 ${level} 단계입니다.`;
+
+  return {
+    level,
+    color,
+    score,
+    summary,
+
+    precip:
+      `최대 강수확률 ${maxPop}% / ` +
+      `예상 강수량 ${totalRain.toFixed(1)}mm / ` +
+      `예상 적설량 ${totalSnow.toFixed(1)}cm`,
+
+    temperature:
+      `현재 ${temp}℃ / ` +
+      `향후 12시간 최저 ${minTemp}℃ / 최고 ${maxTemp}℃`,
+
+    hazards,
+    advice
+  };
+}
+
+
+// ========================================
+// 18. AI 분석 결과 화면 출력
+// ========================================
+
+function runAIAnalysis() {
+
+  if (!latestWeather || aiBusy) return;
+
+  aiBusy = true;
+
+  try {
+
+    $("aiStatus").textContent = "자동 분석 중";
+
+    const result = analyzeFreeAI(
+      latestWeather,
+      latestWarnings
+    );
+
+    $("aiRisk").textContent =
+      result.level === "위험" ? "🚨 위험" :
+      result.level === "주의" ? "⚠️ 주의" :
+      result.level === "관심" ? "🟡 관심" :
+      "🟢 평상시";
+
+    $("aiRisk").style.color = result.color;
+
+    $("aiSummary").textContent = result.summary;
+
+    $("aiPrecip").textContent = result.precip;
+
+    $("aiTemperature").textContent =
+      result.temperature;
+
+    $("aiHazard").textContent =
+      result.hazards.join(" ");
+
+    $("aiAdvice").textContent =
+      result.advice.join(" ");
+
+    $("aiLevel").textContent = result.level;
+
+    $("aiLevel").style.color = result.color;
+
+    $("aiScore").textContent =
+      `자동 산정 점수: ${result.score}점 · 내부 분석 기준`;
+
+    $("aiStatus").textContent =
+      latestWarnings === null
+        ? "분석 완료 · 특보 미확인"
+        : "분석 완료";
+
+    $("aiUpdated").textContent =
+      "분석 시각: " +
+      new Date().toLocaleString("ko-KR");
+
+  } catch (error) {
+
+    console.error("무료 AI 분석 오류:", error);
+
+    $("aiStatus").textContent = "분석 오류";
+    $("aiSummary").textContent =
+      "기상자료 분석 중 오류가 발생했습니다.";
+
+  } finally {
+
+    aiBusy = false;
+
+  }
+}
+
 
 // ========================================
 // 11. 특보 화면 공통 출력
