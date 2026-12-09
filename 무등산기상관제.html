@@ -3609,71 +3609,134 @@ async function runCohereAnalysis() {
     // 5. Cohere 전달 JSON 구성
     // ====================================
 
-    const payload = {
+   
+const payload = {
 
-      region: "광주광역시·전라남도",
+  region: "광주광역시·전라남도",
 
-      park: "무등산국립공원",
+  park: "무등산국립공원",
 
-      analysisTime: formatTime(),
+  analysisTime: formatTime(),
 
-      dataSources: {
+  dataSources: {
 
-        parkWeather: "Open-Meteo",
+    parkWeather: "Open-Meteo",
 
-        gpsWeather: gpsData
-          ? "Open-Meteo GPS"
-          : "GPS 미수신",
+    gpsWeather: gpsData
+      ? "Open-Meteo GPS"
+      : "GPS 미수신",
 
-        officialWarnings: "기상청 API HUB"
+    officialWarnings: "기상청 API HUB"
 
-      },
+  },
 
-      parkWeather: {
+  // 기존 기상 데이터 유지
+  parkWeather: {
 
-        current: c,
+    current: c,
 
-        forecast: parkForecast
+    forecast: parkForecast
 
-      },
+  },
 
-      gpsWeather: gpsData,
+  gpsWeather: gpsData,
 
-      officialWarnings: warningData,
+  officialWarnings: warningData,
 
-      existingRiskAssessment: {
+  // 기존 위험평가 유지
+  existingRiskAssessment: {
 
-        parkScore:
-          $("parkScore")?.textContent || "",
+    parkScore:
+      $("parkScore")?.textContent || "",
 
-        parkRisk:
-          $("parkRisk")?.textContent || "",
+    parkRisk:
+      $("parkRisk")?.textContent || "",
 
-        aiRisk:
-          $("aiRisk")?.textContent || ""
+    aiRisk:
+      $("aiRisk")?.textContent || ""
 
-      },
+  },
 
-      dataLimitations: [
+  // 실제 페이지에 표시되는 기상정보 추가
+  displayedWeatherInformation: {
 
-        "현장 관측자료 미연동",
+  parkWeather:
+    $("parkWeather")?.innerText || "",
 
-        "실제 계곡 수위 미연동",
+  parkScore:
+    $("parkScore")?.innerText || "",
 
-        "토양 포화도 미연동",
+  parkRisk:
+    $("parkRisk")?.innerText || "",
 
-        "탐방로 노면 상태 미연동",
+  aiRisk:
+    $("aiRisk")?.innerText || "",
 
-        "태풍 공식 자료 미연동"
+  weatherWarnings:
+    $("weatherWarnings")?.innerText || "",
 
-      ]
+  weatherSummary:
+    $("weatherSummary")?.innerText || "",
 
-    };
+  cohereRisk:
+    $("cohereRisk")?.innerText || "",
 
-    console.log(
-      "[Cohere 요청 데이터]",
-      payload
-    );
+  cohereSummary:
+    $("cohereSummary")?.innerText || ""
+
+},
+
+  // Cohere 종합 분석 요구사항
+  analysisRequirements: {
+
+    comprehensive: true,
+
+    sections: [
+      "종합 위험 판정",
+      "종합 기상 브리핑",
+      "강수 및 대설 분석",
+      "기온 및 풍속 변화 분석",
+      "복합재난 위험 분석",
+      "무등산 탐방 위험 분석",
+      "공식 기상특보 분석",
+      "안전 대응 권고",
+      "데이터 한계 및 미확인 사항"
+    ],
+
+    rules: [
+      "제공된 모든 기상정보를 종합적으로 분석",
+      "기상청 공식 특보와 AI 위험 판단을 구분",
+      "현재 관측값과 예보값을 구분",
+      "무등산 산악지형 특성을 고려",
+      "복합적인 기상 위험을 분석",
+      "확인되지 않은 수치는 생성하지 않음",
+      "데이터가 부족하면 분석 한계를 명시",
+      "탐방객 안전을 최우선으로 권고"
+    ]
+
+  },
+
+  // 데이터 한계
+  dataLimitations: [
+
+    "현장 관측자료 미연동",
+
+    "실제 계곡 수위 미연동",
+
+    "토양 포화도 미연동",
+
+    "탐방로 노면 상태 미연동",
+
+    "태풍 공식 자료 미연동"
+
+  ]
+
+};
+
+console.log(
+  "[Cohere 요청 데이터]",
+  payload
+);
 
     // ====================================
     // 6. 기존 Workers API 호출
