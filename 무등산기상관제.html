@@ -3744,52 +3744,70 @@ async function runCohereAnalysis() {
     );
 
     
-// ====================================
-// 8. 서버 응답 검증 및 정규화
-// ====================================
 
-if (!result || typeof result !== "object" || Array.isArray(result)) {
-  throw new Error("Cohere 서버 응답 형식 오류");
-}
+    // ====================================
+    // 8. 서버 응답 검증 및 정규화
+    // ====================================
 
-// 서버의 명시적인 실패 확인
-if (result.success === false) {
-  throw new Error(
-    result.message ||
-    result.error ||
-    "Cohere AI 분석 실패"
-  );
-}
+    if (
+      !result ||
+      typeof result !== "object" ||
+      Array.isArray(result)
+    ) {
+      throw new Error(
+        "Cohere 서버 응답 형식 오류"
+      );
+    }
 
-// 실제 서버 응답의 분석 데이터 확인
-const a =
-  result.analysis ??
-  result.data?.analysis ??
-  result.result?.analysis ??
-  null;
+    console.log(
+      "[Cohere 응답 필드 확인]",
+      {
+        success: result.success,
+        status: result.status,
+        provider: result.provider,
+        model: result.model,
+        keys: Object.keys(result),
+        analysisType: typeof result.analysis,
+        dataType: typeof result.data
+      }
+    );
 
-// 분석 데이터 검증
-if (
-  !a ||
-  typeof a !== "object" ||
-  Array.isArray(a)
-) {
-  console.error(
-    "[Cohere 응답 구조 확인]",
-    result
-  );
+    // 서버에서 명시적으로 실패한 경우만 실패 처리
+    if (result.success === false) {
+      throw new Error(
+        result.message ||
+        result.error ||
+        "Cohere AI 분석 실패"
+      );
+    }
 
-  throw new Error(
-    result.message ||
-    result.error ||
-    "Cohere AI 분석 결과가 없습니다."
-  );
-}
+    // 서버 응답 구조에 따른 분석 결과 추출
+    const a =
+      result.analysis ??
+      result.data?.analysis ??
+      result.result?.analysis ??
+      null;
 
-console.log(
-  "[Cohere 분석 결과]",
-  a
-);
+    // 분석 결과 검증
+    if (
+      !a ||
+      typeof a !== "object" ||
+      Array.isArray(a)
+    ) {
+      console.error(
+        "[Cohere 분석 데이터 누락]",
+        result
+      );
+
+      throw new Error(
+        "Cohere 분석 결과 구조를 확인할 수 없습니다."
+      );
+    }
+
+    console.log(
+      "[Cohere 분석 결과]",
+      a
+    );
 
     // ====================================
     // 9. 분석 결과 저장
