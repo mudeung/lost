@@ -255,11 +255,27 @@ footer {
     <p id="aiAdvice">분석 대기</p>
   </div>
 
-  <div class="metric" style="margin-top:10px">
-    <div class="muted">📊 종합 위험도</div>
-    <b id="aiLevel">평가 대기</b>
-    <p class="small" id="aiScore">분석 점수 대기</p>
-  </div>
+
+<div class="metric" style="margin-top:10px">
+  <div class="muted">📊 종합 위험도</div>
+  <b id="aiLevel">평가 대기</b>
+  <p class="small" id="aiScore">분석 점수 대기</p>
+</div>
+
+<div class="metric" style="margin-top:12px">
+  <b>📊 종합 위험도 판정 기준</b>
+
+  <p>🟢 0~1점 : 평상시</p>
+  <p>🟡 2~4점 : 관심</p>
+  <p>🟠 5~8점 : 주의</p>
+  <p>🔴 9~15점 : 위험</p>
+
+  <p class="small">
+    자체 규칙 기반 참고 점수이며
+    공식 기상특보 등급이 아닙니다.
+  </p>
+</div>
+
 
   <p class="small" id="aiUpdated">분석 시각 대기</p>
 
@@ -1034,20 +1050,25 @@ function analyzeFreeAI(weather, warnings) {
     hazards.push("기상특보 자료 확인 불가: 특보 상태를 판단할 수 없습니다.");
   }
 
-  // 위험도 구분
-  let level = "평상시";
-  let color = "#56d6a0";
 
-  if (score >= 7) {
-    level = "위험";
-    color = "#ff6262";
-  } else if (score >= 4) {
-    level = "주의";
-    color = "#ff9f43";
-  } else if (score >= 2) {
-    level = "관심";
-    color = "#ffd166";
-  }
+// 무등산국립공원 종합 위험도 판정 기준
+let level = "평상시";
+let color = "#56d6a0";
+
+if (score >= 9) {
+  level = "위험";
+  color = "#ff6262";
+} else if (score >= 5) {
+  level = "주의";
+  color = "#ff9f43";
+} else if (score >= 2) {
+  level = "관심";
+  color = "#ffd166";
+} else {
+  level = "평상시";
+  color = "#56d6a0";
+}
+
 
   if (hazards.length === 0) {
     hazards.push("현재 입력된 자료에서 주요 위험요인이 감지되지 않았습니다.");
