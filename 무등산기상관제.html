@@ -4052,39 +4052,48 @@ const formatAnalysis = value => {
 
 const outputFields = {
 
-  cohereSummary:
-    a.summary,
+  cohereSummary: "summary",
 
-  coherePrecip:
-    a.precipitation ??
-    a.precipitationAnalysis,
+  coherePrecip: "regionalAnalysis",
 
-  cohereTemperature:
-    a.temperature ??
-    a.temperatureAnalysis,
+  cohereTemperature: "majorRisks",
 
-  cohereHazards:
-    a.majorRisks ??
-    a.hazards,
+  cohereHazards: "conclusion",
 
-  cohereMudeung:
-    a.mudeung ??
-    a.mudeungAnalysis ??
-    a.regionalAnalysis,
+  cohereMudeung: "conclusion",
 
-  cohereWarning:
-    a.warningStatus ??
-    a.official_warning,
+  cohereWarning: "warningStatus",
 
-  cohereAdvice:
-    a.safetyAdvice ??
-    a.advice,
+  cohereAdvice: "safetyAdvice",
 
-  cohereLimitations:
-    a.dataLimitations ??
-    a.limitations
+  cohereLimitations: "dataLimitations"
 
 };
+
+for (const [elementId, field] of
+  Object.entries(outputFields)) {
+
+  const value = a[field];
+
+  setText(
+    elementId,
+
+    value == null || value === ""
+      ? "해당 분석 항목 응답 없음"
+      : Array.isArray(value)
+        ? value.map(item =>
+            typeof item === "object"
+              ? Object.entries(item)
+                  .map(([key, val]) => `${key}: ${val}`)
+                  .join("\n")
+              : String(item)
+          ).join("\n\n")
+        : typeof value === "object"
+          ? JSON.stringify(value, null, 2)
+          : String(value)
+  );
+
+}
 
 // ====================================
 // 화면 출력
