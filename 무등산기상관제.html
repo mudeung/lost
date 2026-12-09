@@ -3930,6 +3930,31 @@ console.log(
   a
 );
 
+// ====================================
+// Cohere 실제 분석 필드명 확인
+// ====================================
+
+console.log(
+  "[Cohere 분석 필드 목록]",
+  Object.keys(a)
+);
+
+console.log(
+  "[Cohere 상세 분석 데이터]",
+  {
+    overall_level: a.overall_level,
+    confidence: a.confidence,
+    summary: a.summary,
+    precipitation: a.precipitation,
+    temperature: a.temperature,
+    hazards: a.hazards,
+    mudeung: a.mudeung,
+    official_warning: a.official_warning,
+    advice: a.advice,
+    limitations: a.limitations
+  }
+);
+    
     // ====================================
     // 9. 분석 결과 저장
     // ====================================
