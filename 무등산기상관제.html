@@ -713,76 +713,6 @@ footer {
   </button>
 </section>
 
-
-<!-- Cohere AI 분석 -->
-<section class="card" id="cohereWeatherCard">
-
-  <div class="row">
-    <h2>🧠 Cohere AI 분석</h2>
-    <span class="status" id="cohereStatus">
-      분석 대기
-    </span>
-  </div>
-
-  <div class="metric">
-    <div class="muted">🌦 AI 종합 위험 판정</div>
-    <b id="cohereRisk">분석 대기</b>
-    <p class="small" id="cohereConfidence">
-      분석 신뢰도 확인 대기
-    </p>
-  </div>
-
-  <div class="metric" style="margin-top:10px">
-    <b>📋 종합 기상 브리핑</b>
-    <p id="cohereSummary">분석 대기</p>
-  </div>
-
-  <div class="metric" style="margin-top:10px">
-    <b>🌧 강수·대설 분석</b>
-    <p id="coherePrecip">분석 대기</p>
-  </div>
-
-  <div class="metric" style="margin-top:10px">
-    <b>🌡 기온·풍속 변화 분석</b>
-    <p id="cohereTemperature">분석 대기</p>
-  </div>
-
-  <div class="metric" style="margin-top:10px">
-    <b>🚨 복합재난 위험 분석</b>
-    <p id="cohereHazards">분석 대기</p>
-  </div>
-
-  <div class="metric" style="margin-top:10px">
-    <b>🏔 무등산 탐방 위험 분석</b>
-    <p id="cohereMudeung">분석 대기</p>
-  </div>
-
-  <div class="metric" style="margin-top:10px">
-    <b>🚨 공식 기상특보 분석</b>
-    <p id="cohereWarning">분석 대기</p>
-  </div>
-
-  <div class="metric" style="margin-top:10px">
-    <b>🛡 안전 대응 권고</b>
-    <p id="cohereAdvice">분석 대기</p>
-  </div>
-
-  <div class="metric" style="margin-top:10px">
-    <b>📡 데이터 한계 및 미확인 사항</b>
-    <p id="cohereLimitations">분석 대기</p>
-  </div>
-
-  <p class="small" id="cohereUpdated">
-    최종 분석 시각 대기
-  </p>
-
-  <button onclick="runCohereAnalysis()">
-    🧠 Cohere AI 기상 재분석
-  </button>
-
-</section>
-
-  
 <!-- 무등산 위험관제 -->
 <section class="card" id="mudeungRiskCard">
 
@@ -1016,6 +946,97 @@ footer {
   </p>
 </section>
 
+
+<!-- Cohere AI 분석 -->
+<section class="card" id="cohereWeatherCard">
+
+  <details>
+
+    <summary style="
+      cursor:pointer;
+      font-weight:bold;
+      font-size:16px;
+      list-style:none;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      white-space:nowrap;
+    ">
+      🧠 Cohere AI 종합 기상 분석
+      <span>▼</span>
+    </summary>
+
+    <div style="margin-top:15px">
+
+      <div class="row">
+        <h2>🧠 Cohere AI 분석</h2>
+        <span class="status" id="cohereStatus">
+          분석 대기
+        </span>
+      </div>
+
+      <div class="metric">
+        <div class="muted">🌦 AI 종합 위험 판정</div>
+        <b id="cohereRisk">분석 대기</b>
+        <p class="small" id="cohereConfidence">
+          분석 신뢰도 확인 대기
+        </p>
+      </div>
+
+      <div class="metric">
+        <b>📋 종합 기상 브리핑</b>
+        <p id="cohereSummary">분석 대기</p>
+      </div>
+
+      <div class="metric">
+        <b>🌧 강수·대설 분석</b>
+        <p id="coherePrecip">분석 대기</p>
+      </div>
+
+      <div class="metric">
+        <b>🌡 기온·풍속 변화 분석</b>
+        <p id="cohereTemperature">분석 대기</p>
+      </div>
+
+      <div class="metric">
+        <b>🚨 복합재난 위험 분석</b>
+        <p id="cohereHazards">분석 대기</p>
+      </div>
+
+      <div class="metric">
+        <b>🏔 무등산 탐방 위험 분석</b>
+        <p id="cohereMudeung">분석 대기</p>
+      </div>
+
+      <div class="metric">
+        <b>🚨 공식 기상특보 분석</b>
+        <p id="cohereWarning">분석 대기</p>
+      </div>
+
+      <div class="metric">
+        <b>🛡 안전 대응 권고</b>
+        <p id="cohereAdvice">분석 대기</p>
+      </div>
+
+      <div class="metric">
+        <b>📡 데이터 한계 및 미확인 사항</b>
+        <p id="cohereLimitations">분석 대기</p>
+      </div>
+
+      <p class="small" id="cohereUpdated">
+        최종 분석 시각 대기
+      </p>
+
+      <button onclick="runCohereAnalysis()">
+        🧠 Cohere AI 기상 재분석
+      </button>
+
+    </div>
+
+  </details>
+
+</section>
+  
 <!-- 기상자료 출력 -->
 <section class="card">
   <h2>🖨️ 기상관제 자료 출력</h2>
