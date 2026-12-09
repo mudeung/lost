@@ -3743,32 +3743,53 @@ async function runCohereAnalysis() {
       result
     );
 
-    // ====================================
-    // 8. 서버 응답 검증
-    // ====================================
+    
+// ====================================
+// 8. 서버 응답 검증 및 정규화
+// ====================================
 
-    if (
-      !result ||
-      result.status !== "verified" ||
-      !result.analysis ||
-      typeof result.analysis !== "object" ||
-      Array.isArray(result.analysis)
-    ) {
+if (!result || typeof result !== "object" || Array.isArray(result)) {
+  throw new Error("Cohere 서버 응답 형식 오류");
+}
 
-      throw new Error(
-        result?.message ||
-        result?.error ||
-        "Cohere AI 분석 응답 검증 실패"
-      );
+// 서버의 명시적인 실패 확인
+if (result.success === false) {
+  throw new Error(
+    result.message ||
+    result.error ||
+    "Cohere AI 분석 실패"
+  );
+}
 
-    }
+// 실제 서버 응답의 분석 데이터 확인
+const a =
+  result.analysis ??
+  result.data?.analysis ??
+  result.result?.analysis ??
+  null;
 
-    const a = result.analysis;
+// 분석 데이터 검증
+if (
+  !a ||
+  typeof a !== "object" ||
+  Array.isArray(a)
+) {
+  console.error(
+    "[Cohere 응답 구조 확인]",
+    result
+  );
 
-    console.log(
-      "[Cohere 분석 결과]",
-      a
-    );
+  throw new Error(
+    result.message ||
+    result.error ||
+    "Cohere AI 분석 결과가 없습니다."
+  );
+}
+
+console.log(
+  "[Cohere 분석 결과]",
+  a
+);
 
     // ====================================
     // 9. 분석 결과 저장
