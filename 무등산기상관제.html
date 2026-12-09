@@ -1295,6 +1295,41 @@ async function fetchJSON(url, timeout = 20000) {
   }
 }
 
+
+// ========================================
+// 7-1. Workers 응답 진단 및 검증
+// ========================================
+
+async function fetchWarningResponse() {
+
+  const url =
+    `${APP_CONFIG.apiBase.replace(/\/$/, "")}/api/warnings/all`;
+
+  const response = await fetchJSON(url, 35000);
+
+  console.log("[기상특보 서버 원본 응답]", response);
+
+  console.log("[기상특보 응답 필드]", {
+    status: response.status,
+    keys: Object.keys(response),
+    itemsType: Array.isArray(response.items)
+      ? "array"
+      : typeof response.items
+  });
+
+  if (
+    response.status !== "verified" ||
+    !Array.isArray(response.items)
+  ) {
+    throw new Error(
+      "서버 응답 검증 실패: " +
+      JSON.stringify(response)
+    );
+  }
+
+  return response;
+}
+  
 // ========================================
 // 8. GPS 좌표 검증
 // ========================================
@@ -1857,10 +1892,7 @@ async function getAllWarnings() {
     try {
 
       // 기존 API 경로 유지
-      const data = await fetchJSON(
-        `${APP_CONFIG.apiBase.replace(/\/$/, "")}/api/warnings/all`,
-        35000
-      );
+      const data = await fetchWarningResponse();
 
       if (
         !data ||
@@ -2963,10 +2995,7 @@ async function checkServer() {
   try {
 
     // 기존 공식 특보 API를 이용해 연결 확인
-    const data = await fetchJSON(
-      `${APP_CONFIG.apiBase.replace(/\/$/, "")}/api/warnings/all`,
-      15000
-    );
+    const data = await fetchWarningResponse();
 
     if (
       !data ||
