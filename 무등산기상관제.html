@@ -361,41 +361,60 @@ footer {
     </p>
   </div>
 
-  <h2 style="margin-top:18px">🌧 5대 기상 위험도</h2>
+  
+<h2 style="margin-top:18px">🌧 5대 기상 위험도</h2>
 
-  <div class="grid">
+<div class="grid">
 
-    <div class="metric">
-      🌧 호우
-      <b id="parkRainRisk">대기</b>
-      <p class="small" id="parkRainScore">0점 / 3점</p>
-    </div>
-
-    <div class="metric">
-      ❄️ 대설
-      <b id="parkSnowRisk">대기</b>
-      <p class="small" id="parkSnowScore">0점 / 3점</p>
-    </div>
-
-    <div class="metric">
-      💨 강풍
-      <b id="parkWindRisk">대기</b>
-      <p class="small" id="parkWindScore">0점 / 3점</p>
-    </div>
-
-    <div class="metric">
-      🌀 태풍
-      <b id="parkTyphoonRisk">대기</b>
-      <p class="small" id="parkTyphoonScore">0점 / 3점</p>
-    </div>
-
-    <div class="metric">
-      🥶 한파
-      <b id="parkColdRisk">대기</b>
-      <p class="small" id="parkColdScore">0점 / 3점</p>
-    </div>
-
+  <div class="metric">
+    🌧 호우
+    <b id="parkRainRisk">대기</b>
+    <p class="small" id="parkRainScore">0점 / 3점</p>
   </div>
+
+  <div class="metric">
+    ❄️ 대설
+    <b id="parkSnowRisk">대기</b>
+    <p class="small" id="parkSnowScore">0점 / 3점</p>
+  </div>
+
+  <div class="metric">
+    💨 강풍
+    <b id="parkWindRisk">대기</b>
+    <p class="small" id="parkWindScore">0점 / 3점</p>
+  </div>
+
+  <div class="metric">
+    🥶 한파
+    <b id="parkColdRisk">대기</b>
+    <p class="small" id="parkColdScore">0점 / 3점</p>
+  </div>
+
+  <div class="metric">
+    🔥 폭염
+    <b id="parkHeatRisk">대기</b>
+    <p class="small" id="parkHeatScore">0점 / 3점</p>
+  </div>
+
+</div>
+
+<div class="metric" style="margin-top:12px">
+  🌀 태풍 공식 위험정보
+  <b id="parkTyphoonRisk">⚪ 미확인</b>
+  <p class="small" id="parkTyphoonScore">
+    공식 태풍 자료 미연동
+  </p>
+</div>
+
+<div class="metric" style="margin-top:12px">
+  <b>📡 무등산 기상자료 연결 상태</b>
+  <p id="parkDataStatus">자료 조회 대기</p>
+</div>
+
+<div class="metric" style="margin-top:12px">
+  <b>📡 GPS 기상자료 연결 상태</b>
+  <p id="gpsDataStatus">GPS 위치 확인 대기</p>
+</div>
 
   <h2 style="margin-top:20px">🚨 공식 기상특보</h2>
 
@@ -430,6 +449,7 @@ footer {
     <p>🔴 9~15점 : 위험</p>
     <p class="small">
       자체 규칙 기반 참고 분석이며 공식 특보를 대체하지 않습니다.
+      태풍 위험도는 별도 공식 자료 연동 전까지 미확인입니다.
     </p>
   </div>
 
@@ -682,26 +702,31 @@ function locate() {
 
       gpsRequesting = false;
 
-      gps = {
-        lat: position.coords.latitude,
-        lon: position.coords.longitude
-      };
+ gps = {
+  lat: position.coords.latitude,
+  lon: position.coords.longitude
+};
 
-      setText(
-        "location",
-        "✅ GPS 위치 확인 완료"
-      );
+lastGPSAccuracy = position.coords.accuracy;
+gpsLastSuccessAt = Date.now();
 
-      setText(
-        "coordinates",
-        `위도 ${gps.lat.toFixed(6)} / 경도 ${gps.lon.toFixed(6)} / 정확도 ±${Math.round(position.coords.accuracy)}m`
-      );
+setText(
+  "location",
+  "✅ GPS 위치 확인 완료"
+);
 
-      setConnection("GPS 연결 완료");
+setText(
+  "coordinates",
+  `위도 ${gps.lat.toFixed(6)} / 경도 ${gps.lon.toFixed(6)} / 정확도 ±${Math.round(lastGPSAccuracy)}m`
+);
 
-      showWindy();
+setText(
+  "gpsDataStatus",
+  "GPS 위치 확인 완료 · 기상자료 조회 대기"
+);
 
-      await refreshAll();
+showWindy();
+await refreshAll();
 
     },
 
@@ -1006,18 +1031,13 @@ async function getAllWarnings() {
 // 10. 전체 데이터 갱신
 // ========================================
 
+
 async function refreshAll() {
 
-  if (busy) return;
-
-  if (!gps) {
-    setText("location", "GPS 위치를 먼저 확인하세요.");
-    return;
-  }
+  if (busy || !gps) return;
 
   busy = true;
-
-  setConnection("기상정보 조회 중");
+  setConnection("기상정보 갱신 중");
 
   try {
 
@@ -1032,35 +1052,64 @@ async function refreshAll() {
     const warningOK =
       results[1].status === "fulfilled";
 
-    latestWeather = weatherOK
-      ? results[0].value
-      : null;
+    // 성공한 경우에만 정상 데이터 갱신
+    if (weatherOK) {
 
-    latestWarnings = warningOK
-      ? results[1].value
-      : null;
+      latestWeather = results[0].value;
+      weatherLastSuccessAt = Date.now();
 
-if (weatherOK) {
-  runAIAnalysis();
-} else {
-  setText("aiStatus", "분석 불가");
-  setText("aiSummary", "날씨 자료 조회 실패");
-}
+      runAIAnalysis();
 
-    // 무등산은 독립 좌표로 분석
+      setText(
+        "gpsDataStatus",
+        `정상 수신 · ${formatTime(weatherLastSuccessAt)}`
+      );
+
+    } else {
+
+      setText(
+        "gpsDataStatus",
+        latestWeather
+          ? `갱신 실패 · 이전 자료 유지 · ${formatTime(weatherLastSuccessAt)}`
+          : "최초 날씨 자료 수신 실패"
+      );
+
+      setText(
+        "aiStatus",
+        latestWeather
+          ? "이전 자료 분석 유지"
+          : "분석 불가"
+      );
+
+    }
+
+    if (!warningOK) {
+      setText(
+        "allStatus",
+        "갱신 실패"
+      );
+    }
+
+    // 무등산은 GPS와 독립적으로 갱신
     await runParkAnalysis();
 
     setConnection(
       weatherOK && warningOK
-        ? "조회 완료"
+        ? "정상 조회 완료"
         : weatherOK
-          ? "날씨 완료 / 특보 미확인"
-          : "일부 조회 실패"
+          ? "날씨 정상 / 특보 갱신 실패"
+          : "일부 자료 갱신 실패"
     );
 
     setText(
       "updated",
-      "최종 조회: " + formatTime()
+      weatherOK
+        ? `최종 정상 수신: ${formatTime(weatherLastSuccessAt)}`
+        : `갱신 실패 · 마지막 정상 수신: ${
+            weatherLastSuccessAt
+              ? formatTime(weatherLastSuccessAt)
+              : "없음"
+          }`
     );
 
   } finally {
@@ -1069,6 +1118,7 @@ if (weatherOK) {
 
   }
 }
+
 
 // ========================================
 // 11. 날씨 코드 변환
@@ -1118,6 +1168,11 @@ function weatherIcon(code) {
 
 function renderWarnings(containerId, statusId, items) {
 
+  latestWarnings = items;
+  warningLastSuccessAt = Date.now();
+
+  const container = $(containerId);
+  const status = $(statusId);
   const container = $(containerId);
   const status = $(statusId);
 
@@ -1333,19 +1388,34 @@ function runAIAnalysis() {
       `분석 시각: ${formatTime()}`
     );
 
+
   } catch (error) {
 
-    console.error("AI 분석 오류:", error);
+    setText("allStatus", "갱신 실패");
 
-    setText("aiStatus", "분석 실패");
-    setText("aiSummary", "기상자료 분석 중 오류가 발생했습니다.");
+    if (Array.isArray(latestWarnings)) {
+
+      setText(
+        "allTime",
+        `갱신 실패 · 이전 정상 자료 유지 · ${warningLastSuccessAt ? formatTime(warningLastSuccessAt) : "시각 미상"}`
+      );
+
+    } else {
+
+      setText(
+        "allWarning",
+        "특보 최초 조회 실패. 특보 없음으로 판단하지 않습니다."
+      );
+
+    }
+
+    throw error;
 
   } finally {
-
     aiBusy = false;
-
   }
 }
+
 
 // ========================================
 // 14. 무등산국립공원 위험관제
@@ -1367,57 +1437,70 @@ async function runParkAnalysis() {
     const h = data.hourly;
 
     const temp = number(c.temperature_2m);
-    const apparent = number(c.apparent_temperature);
+    const apparent = number(c.apparent_temperature, temp);
+
     const wind = number(c.wind_speed_10m);
     const gust = number(c.wind_gusts_10m);
 
-    const rain = max(h.precipitation);
-    const snow = max(h.snowfall);
-    const pop = max(h.precipitation_probability);
+    const rain = max(h.precipitation || []);
+    const snow = max(h.snowfall || []);
+    const pop = max(h.precipitation_probability || []);
+
+    const forecastApparent = h.apparent_temperature || [];
+    const maxApparent = Math.max(
+      apparent,
+      max(forecastApparent)
+    );
 
     const maxWind = Math.max(wind, gust);
 
-    // 5대 위험도
+    // 1. 호우
     const rainRisk =
       rain >= 30 ? 3 :
       rain >= 10 ? 2 :
       rain > 0 || pop >= 60 ? 1 : 0;
 
+    // 2. 대설
     const snowRisk =
       snow >= 5 ? 3 :
       snow >= 1 ? 2 :
       snow > 0 ? 1 : 0;
 
+    // 3. 강풍
     const windRisk =
       maxWind >= 17 ? 3 :
       maxWind >= 10 ? 2 :
       maxWind >= 7 ? 1 : 0;
 
-    // 태풍은 별도 공식 자료 없이는 판정하지 않음
-    const typhoonRisk = null;
-
+    // 4. 한파
     const coldRisk =
       temp <= -15 ? 3 :
       temp <= -10 ? 2 :
       temp <= -5 ? 1 : 0;
 
-    // 태풍 미확인 상태는 0점으로 간주하지 않음
-    const risks = [
-      rainRisk,
-      snowRisk,
-      windRisk,
-      coldRisk
-    ];
+    // 5. 폭염 및 체감온도
+    // 자체 참고 기준이며 공식 폭염특보 기준이 아님
+    const heatRisk =
+      maxApparent >= 38 ? 3 :
+      maxApparent >= 33 ? 2 :
+      maxApparent >= 31 ? 1 : 0;
 
+    // 5개 항목 합계 최대 15점
     const score = Math.min(
-      risks.reduce((a, b) => a + b, 0),
-      12
+      rainRisk +
+      snowRisk +
+      windRisk +
+      coldRisk +
+      heatRisk,
+      15
     );
 
     function riskName(value) {
+
       if (value >= 3) return "🔴 높음";
       if (value === 2) return "🟠 주의";
       if (value === 1) return "🟡 관심";
+
       return "🟢 낮음";
     }
 
@@ -1425,17 +1508,25 @@ async function runParkAnalysis() {
       ["parkRainRisk", "parkRainScore", rainRisk],
       ["parkSnowRisk", "parkSnowScore", snowRisk],
       ["parkWindRisk", "parkWindScore", windRisk],
-      ["parkColdRisk", "parkColdScore", coldRisk]
+      ["parkColdRisk", "parkColdScore", coldRisk],
+      ["parkHeatRisk", "parkHeatScore", heatRisk]
     ];
 
     fields.forEach(([riskId, scoreId, value]) => {
+
       setText(riskId, riskName(value));
       setText(scoreId, `${value}점 / 3점`);
+
     });
 
-    setText("parkTyphoonRisk", "⚪ 확인 불가");
-    setText("parkTyphoonScore", "별도 태풍 자료 필요");
-   
+    // 태풍은 공식 자료 미연동 상태
+    // 절대로 0점 또는 낮음으로 표시하지 않음
+    setText("parkTyphoonRisk", "⚪ 미확인");
+    setText(
+      "parkTyphoonScore",
+      "공식 태풍 자료 미연동 · 점수 산정 제외"
+    );
+
     // 종합 위험도
     let level = "평상시";
     let icon = "🟢";
@@ -1443,43 +1534,40 @@ async function runParkAnalysis() {
     if (score >= 9) {
       level = "위험";
       icon = "🔴";
-    } 
-    if (score >= 5 && score < 9) {
+    } else if (score >= 5) {
       level = "주의";
       icon = "🟠";
-    } 
-    if (score >= 2 && score < 5) {
+    } else if (score >= 2) {
       level = "관심";
       icon = "🟡";
     }
 
     setText("parkRisk", `${icon} ${level}`);
-    setText("parkScore", `${score}점 / 12점`);
+    setText("parkScore", `${score}점 / 15점`);
 
     setText(
       "parkLevelDescription",
-      `현재 기온 ${temp}℃ / 체감온도 ${apparent}℃ / 풍속 ${wind}m/s / 최대 돌풍 ${gust}m/s`
+      `기온 ${temp}℃ / 체감온도 ${apparent}℃ / 예보 최대 체감온도 ${maxApparent}℃ / 풍속 ${wind}m/s / 돌풍 ${gust}m/s`
     );
 
-    // 위험요인 상세 분석
+    // 위험요인
     const hazards = [];
-
 
     if (rainRisk) {
       hazards.push(
-        `강수: 최대 ${rain}mm, 강수확률 ${pop}%`
+        `호우: 예보 최대 강수량 ${rain}mm / 강수확률 ${pop}%`
       );
     }
 
     if (snowRisk) {
       hazards.push(
-        `적설: 최대 ${snow}cm, 결빙 가능성 주의`
+        `대설: 예보 최대 적설량 ${snow}cm / 노면 결빙 주의`
       );
     }
 
     if (windRisk) {
       hazards.push(
-        `강풍: 풍속 ${wind}m/s, 돌풍 ${gust}m/s`
+        `강풍: 풍속 ${wind}m/s / 돌풍 ${gust}m/s`
       );
     }
 
@@ -1489,16 +1577,21 @@ async function runParkAnalysis() {
       );
     }
 
-    if (!hazards.length) {
+    if (heatRisk) {
       hazards.push(
-        "현재 예보자료에서 뚜렷한 강수·적설·강풍·한파 위험요인이 확인되지 않았습니다."
+        `폭염: 체감온도 ${apparent}℃ / 예보 최대 체감온도 ${maxApparent}℃`
       );
     }
 
-    // 종합 브리핑
+    if (!hazards.length) {
+      hazards.push(
+        "현재 자체 분석 기준에서 뚜렷한 호우·대설·강풍·한파·폭염 위험요인이 없습니다."
+      );
+    }
+
     setText(
       "parkBrief",
-      `무등산국립공원 기상 종합 분석입니다. 현재 기온은 ${temp}℃, 체감온도는 ${apparent}℃이며 풍속은 ${wind}m/s, 돌풍은 ${gust}m/s입니다. 향후 시간별 예보 기준 강수량 최대 ${rain}mm, 적설량 최대 ${snow}cm, 강수확률 최대 ${pop}%입니다. 자체 위험점수는 ${score}점이며 종합 위험도는 ${level}입니다.`
+      `무등산국립공원 기상 종합 분석입니다.\n현재 기온 ${temp}℃, 체감온도 ${apparent}℃, 풍속 ${wind}m/s, 돌풍 ${gust}m/s입니다.\n예보 최대 강수량 ${rain}mm, 적설량 ${snow}cm, 강수확률 ${pop}%입니다.\n종합 자체 위험도는 ${level}, ${score}점 / 15점입니다.\n태풍 위험도는 공식 자료 미연동으로 미확인 상태입니다.`
     );
 
     setText(
@@ -1506,26 +1599,55 @@ async function runParkAnalysis() {
       hazards.join("\n\n")
     );
 
-    // 안전 대응
-    let advice;
+    // 대응 권고
+    const advice = [];
 
-    if (score >= 9) {
-      advice =
-        "탐방을 자제하고 기상 악화 시 즉시 안전한 장소로 이동하세요. 공식 탐방로 통제 여부를 반드시 확인하세요.";
-    } else if (score >= 5) {
-      advice =
-        "산행 전 기상 상황을 재확인하고 급경사·능선·계곡 구간에 주의하세요. 방수 및 방한 장비를 준비하세요.";
-    } else if (score >= 2) {
-      advice =
-        "산행 중 기상 변화를 수시로 확인하고 미끄럼 및 저온에 대비하세요.";
-    } else {
-      advice =
-        "일반적인 탐방 전 준비를 하되 산행 전 공식 기상특보와 국립공원 통제 정보를 확인하세요.";
+    if (rainRisk >= 2) {
+      advice.push(
+        "강우 시 계곡 및 급경사 구간 접근을 자제하세요."
+      );
     }
 
-    setText("parkAdvice", advice);
+    if (snowRisk >= 2) {
+      advice.push(
+        "결빙 및 미끄럼에 대비하고 산행 장비를 확인하세요."
+      );
+    }
 
-    // 공식 특보 별도 표시
+    if (windRisk >= 2) {
+      advice.push(
+        "능선과 노출된 구간의 산행에 각별히 주의하세요."
+      );
+    }
+
+    if (coldRisk >= 2) {
+      advice.push(
+        "방한 장비를 준비하고 저체온증에 주의하세요."
+      );
+    }
+
+    if (heatRisk >= 2) {
+      advice.push(
+        "산행 강도를 낮추고 충분한 수분을 섭취하세요. 온열질환 증상 발생 시 즉시 활동을 중단하세요."
+      );
+    }
+
+    if (score >= 9) {
+      advice.push(
+        "산행을 자제하고 공식 탐방로 통제 여부를 확인하세요."
+      );
+    } else {
+      advice.push(
+        "출발 전 기상청 특보 및 국립공원 통제정보를 확인하세요."
+      );
+    }
+
+    setText(
+      "parkAdvice",
+      [...new Set(advice)].join("\n\n")
+    );
+
+    // 공식 특보는 위험점수와 독립적으로 표시
     if (Array.isArray(latestWarnings)) {
 
       const related = latestWarnings.filter(item => {
@@ -1540,39 +1662,27 @@ async function runParkAnalysis() {
 
       });
 
-      if (related.length) {
+      setText(
+        "parkOfficialWarning",
+        related.length
+          ? `🚨 관련 공식 특보 ${related.length}건`
+          : "조회된 관련 공식 특보 없음"
+      );
 
-        setText(
-          "parkOfficialWarning",
-          `🚨 관련 특보 ${related.length}건`
-        );
-
-        setText(
-          "parkWarningDetail",
-          related.map(item =>
-            `${item.title || "기상특보"} / ${item.region || item.area || "-"} / ${item.levelName || "-"}`
-          ).join("\n")
-        );
-
-      } else {
-
-        setText(
-          "parkOfficialWarning",
-          "조회된 관련 특보 없음"
-        );
-
-        setText(
-          "parkWarningDetail",
-          "조회된 전라도 통합 특보 자료에서 관련 특보가 확인되지 않았습니다."
-        );
-
-      }
+      setText(
+        "parkWarningDetail",
+        related.length
+          ? related.map(item =>
+              `${item.title || "기상특보"} / ${item.region || item.area || "-"} / ${item.levelName || "-"}`
+            ).join("\n")
+          : "정상 조회된 전라도 통합 특보에서 관련 특보가 확인되지 않았습니다."
+      );
 
     } else {
 
       setText(
         "parkOfficialWarning",
-        "공식 특보 확인 불가"
+        "⚠️ 공식 특보 확인 불가"
       );
 
       setText(
@@ -1582,22 +1692,56 @@ async function runParkAnalysis() {
 
     }
 
+    parkLastSuccessAt = Date.now();
+
     setText("parkStatus", "분석 완료");
+    setText(
+      "parkDataStatus",
+      `정상 수신 · ${formatTime(parkLastSuccessAt)}`
+    );
 
     setText(
       "parkUpdated",
-      `분석 시각: ${formatTime()} / 태풍 별도 자료 미연결`
+      `분석 시각: ${formatTime()} / 태풍 미확인`
     );
 
   } catch (error) {
 
     console.error("무등산 위험관제 오류:", error);
 
-    setText("parkStatus", "분석 실패");
-    setText("parkRisk", "⚠️ 분석 불가");
-    setText("parkBrief", "무등산 기상자료 조회에 실패했습니다.");
-    setText("parkHazards", error.message);
-    setText("parkAdvice", "기상자료 연결 상태를 확인하세요.");
+    if (latestParkWeather && parkLastSuccessAt) {
+
+      setText(
+        "parkStatus",
+        "갱신 실패 · 이전 자료 유지"
+      );
+
+      setText(
+        "parkDataStatus",
+        `갱신 실패 · 마지막 정상 수신: ${formatTime(parkLastSuccessAt)}`
+      );
+
+      setText(
+        "parkUpdated",
+        "⚠️ 현재 자료 갱신 실패. 이전 정상 자료를 표시 중입니다."
+      );
+
+    } else {
+
+      setText("parkStatus", "분석 실패");
+      setText("parkRisk", "⚠️ 분석 불가");
+
+      setText(
+        "parkDataStatus",
+        "기상자료 최초 수신 실패"
+      );
+
+      setText(
+        "parkBrief",
+        "무등산 기상자료 조회에 실패했습니다."
+      );
+
+    }
 
   } finally {
 
@@ -1608,9 +1752,68 @@ async function runParkAnalysis() {
 
 
 // ========================================
+// 자동 갱신 시스템
+// ========================================
+
+function setupAutoRefresh() {
+
+  if (refreshTimer) {
+    clearInterval(refreshTimer);
+  }
+
+  refreshTimer = setInterval(() => {
+
+    if ($("autoRefresh").checked && gps && !busy) {
+      refreshAll();
+    }
+
+  }, REFRESH_INTERVAL);
+
+}
+
+$("autoRefresh").addEventListener("change", () => {
+  setupAutoRefresh();
+});
+
+setupAutoRefresh();
+
+
+// ========================================
 // 15. 초기 실행
 // ========================================
 
+// 자동 갱신 타이머 중복 방지
+function setupAutoRefresh() {
+
+  if (refreshTimer) {
+    clearInterval(refreshTimer);
+    refreshTimer = null;
+  }
+
+  if (!$("autoRefresh").checked) return;
+
+  refreshTimer = setInterval(() => {
+
+    if (document.visibilityState === "visible" && !busy) {
+
+      if (gps) {
+        refreshAll();
+      } else {
+        runParkAnalysis();
+      }
+
+    }
+
+  }, REFRESH_INTERVAL);
+
+}
+
+// 자동 갱신 설정 변경
+$("autoRefresh").addEventListener("change", () => {
+  setupAutoRefresh();
+});
+
+// 페이지 초기 실행
 window.addEventListener("DOMContentLoaded", async () => {
 
   setConnection("서버 확인 중");
@@ -1619,21 +1822,45 @@ window.addEventListener("DOMContentLoaded", async () => {
   setText("aiStatus", "분석 대기");
   setText("parkStatus", "분석 대기");
 
+  // 자동 갱신 시작
   setupAutoRefresh();
 
   // 서버 상태 확인
   const serverOK = await checkServer();
 
-  console.log(
-    serverOK
-      ? "기상관제 서버 연결 정상"
-      : "특보 중계 서버 연결 확인 필요"
-  );
+  if (serverOK) {
+    console.log("기상관제 서버 연결 정상");
+  } else {
+    console.warn("특보 중계 서버 연결 확인 필요");
+  }
 
-  // GPS와 무관하게 무등산 분석
-  await runParkAnalysis();
+  // GPS 없이도 무등산 독립 분석
+  try {
+    await runParkAnalysis();
+  } catch (error) {
+    console.error("무등산 초기 분석 오류:", error);
+  }
 
   setConnection("GPS 위치 확인 대기");
+
+});
+
+// 페이지 복귀 시 자동 갱신
+document.addEventListener("visibilitychange", () => {
+
+  if (
+    document.visibilityState === "visible" &&
+    $("autoRefresh").checked &&
+    !busy
+  ) {
+
+    if (gps) {
+      refreshAll();
+    } else {
+      runParkAnalysis();
+    }
+
+  }
 
 });
 
