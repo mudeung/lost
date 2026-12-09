@@ -1440,7 +1440,7 @@ async function runParkAnalysis() {
 
     setText("parkTyphoonRisk", "⚪ 확인 불가");
     setText("parkTyphoonScore", "별도 태풍 자료 필요");
-
+   
     // 종합 위험도
     let level = "평상시";
     let icon = "🟢";
@@ -1448,10 +1448,12 @@ async function runParkAnalysis() {
     if (score >= 9) {
       level = "위험";
       icon = "🔴";
-    } else if (score >= 5) {
+    } 
+    if (score >= 5 && score < 9) {
       level = "주의";
       icon = "🟠";
-    } else if (score >= 2) {
+    } 
+    if (score >= 2 && score < 5) {
       level = "관심";
       icon = "🟡";
     }
@@ -1466,6 +1468,7 @@ async function runParkAnalysis() {
 
     // 위험요인 상세 분석
     const hazards = [];
+
 
     if (rainRisk) {
       hazards.push(
