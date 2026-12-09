@@ -3440,7 +3440,7 @@ function printWeatherReport() {
 
 
 // ========================================
-// 31. Cohere AI 기상 전문 분석
+// 31. Cohere AI 기상 전문 분석 - 정상화 버전
 // ========================================
 
 let cohereBusy = false;
@@ -3448,37 +3448,17 @@ let latestCohereAnalysis = null;
 
 async function runCohereAnalysis() {
 
-const result = await response.json();
-
-// ========================================
-// Cohere 서버 응답 진단
-// ========================================
-
-console.log("[Cohere 전체 서버 응답]", result);
-
-console.log("[Cohere 응답 구조]", {
-  success: result?.success,
-  provider: result?.provider,
-  model: result?.model,
-  hasData: !!result?.data,
-  hasAnalysis: !!result?.analysis,
-  analysisType: typeof result?.analysis,
-  analysisKeys:
-    result?.analysis &&
-    typeof result.analysis === "object"
-      ? Object.keys(result.analysis)
-      : []
-});
-
-// ========================================
-// 기존 응답 검증 코드 계속 실행
-// ========================================
-
-
+  // 중복 실행 방지
   if (cohereBusy) return;
 
+  // 무등산 기상자료 확인
   if (!latestParkWeather) {
     setText("cohereStatus", "기상자료 대기");
+    setText("cohereRisk", "⚪ 분석 대기");
+    setText(
+      "cohereSummary",
+      "무등산 기상자료 수신 후 분석할 수 있습니다."
+    );
     return;
   }
 
@@ -3490,19 +3470,40 @@ console.log("[Cohere 응답 구조]", {
   cohereBusy = true;
 
   setText("cohereStatus", "Cohere 분석 중");
-
   setText("cohereRisk", "🧠 AI 분석 진행 중");
+
+  const controller = new AbortController();
+
+  const timeout = setTimeout(
+    () => controller.abort(),
+    60000
+  );
 
   try {
 
+    // ====================================
+    // 1. 무등산 기상자료
+    // ====================================
+
     const park = latestParkWeather;
+
     const c = park.current;
     const h = park.hourly;
+
+    if (
+      !c ||
+      !h ||
+      !Array.isArray(h.time) ||
+      h.time.length === 0
+    ) {
+      throw new Error("무등산 기상자료 형식 오류");
+    }
 
     const currentTime = new Date(c.time).getTime();
 
     const startIndex = h.time.reduce(
       (best, time, i) => {
+
         const diff = Math.abs(
           new Date(time).getTime() - currentTime
         );
@@ -3510,6 +3511,7 @@ console.log("[Cohere 응답 구조]", {
         return diff < best.diff
           ? { index: i, diff }
           : best;
+
       },
       { index: 0, diff: Infinity }
     ).index;
@@ -3519,27 +3521,68 @@ console.log("[Cohere 응답 구조]", {
       h.time.length
     );
 
-    // 무등산 12시간 예보
+    // ====================================
+    // 2. 무등산 12시간 예보 구성
+    // ====================================
+
+    const requiredFields = [
+      "temperature_2m",
+      "apparent_temperature",
+      "precipitation",
+      "precipitation_probability",
+      "snowfall",
+      "wind_speed_10m",
+      "wind_gusts_10m",
+      "weather_code"
+    ];
+
+    for (const field of requiredFields) {
+
+      if (
+        !Array.isArray(h[field]) ||
+        h[field].length !== h.time.length
+      ) {
+        throw new Error(
+          `Cohere 전달자료 오류: ${field}`
+        );
+      }
+
+    }
+
     const parkForecast = [];
 
     for (let i = startIndex; i < endIndex; i++) {
 
       parkForecast.push({
+
         time: h.time[i],
+
         temperature: h.temperature_2m[i],
-        apparentTemperature: h.apparent_temperature[i],
+
+        apparentTemperature:
+          h.apparent_temperature[i],
+
         precipitation: h.precipitation[i],
+
         precipitationProbability:
           h.precipitation_probability[i],
+
         snowfall: h.snowfall[i],
+
         windSpeed: h.wind_speed_10m[i],
+
         windGusts: h.wind_gusts_10m[i],
+
         weatherCode: h.weather_code[i]
+
       });
 
     }
 
-    // GPS 자료는 선택적으로 전달
+    // ====================================
+    // 3. GPS 기상자료
+    // ====================================
+
     const gpsData = latestWeather
       ? {
           current: latestWeather.current,
@@ -3547,7 +3590,10 @@ console.log("[Cohere 응답 구조]", {
         }
       : null;
 
-    // 공식 특보 수신 상태 구분
+    // ====================================
+    // 4. 공식 기상특보
+    // ====================================
+
     const warningData = Array.isArray(latestWarnings)
       ? {
           received: true,
@@ -3559,6 +3605,10 @@ console.log("[Cohere 응답 구조]", {
           message: "공식 특보 자료 확인 불가"
         };
 
+    // ====================================
+    // 5. Cohere 전달 JSON 구성
+    // ====================================
+
     const payload = {
 
       region: "광주광역시·전라남도",
@@ -3568,16 +3618,23 @@ console.log("[Cohere 응답 구조]", {
       analysisTime: formatTime(),
 
       dataSources: {
+
         parkWeather: "Open-Meteo",
+
         gpsWeather: gpsData
           ? "Open-Meteo GPS"
           : "GPS 미수신",
+
         officialWarnings: "기상청 API HUB"
+
       },
 
       parkWeather: {
+
         current: c,
+
         forecast: parkForecast
+
       },
 
       gpsWeather: gpsData,
@@ -3585,62 +3642,158 @@ console.log("[Cohere 응답 구조]", {
       officialWarnings: warningData,
 
       existingRiskAssessment: {
-        parkScore: $("parkScore")?.textContent || "",
-        parkRisk: $("parkRisk")?.textContent || "",
-        aiRisk: $("aiRisk")?.textContent || ""
+
+        parkScore:
+          $("parkScore")?.textContent || "",
+
+        parkRisk:
+          $("parkRisk")?.textContent || "",
+
+        aiRisk:
+          $("aiRisk")?.textContent || ""
+
       },
 
       dataLimitations: [
+
         "현장 관측자료 미연동",
+
         "실제 계곡 수위 미연동",
+
         "토양 포화도 미연동",
+
         "탐방로 노면 상태 미연동",
+
         "태풍 공식 자료 미연동"
+
       ]
 
     };
 
-    const response = await fetch(
-      `${APP_CONFIG.apiBase.replace(/\/$/, "")}/api/ai/weather-analysis`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(payload),
-        cache: "no-store"
-      }
+    console.log(
+      "[Cohere 요청 데이터]",
+      payload
+    );
+
+    // ====================================
+    // 6. 기존 Workers API 호출
+    // ====================================
+
+    const apiURL =
+      `${APP_CONFIG.apiBase.replace(/\/$/, "")}` +
+      "/api/ai/weather-analysis";
+
+    const response = await fetch(apiURL, {
+
+      method: "POST",
+
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+
+      body: JSON.stringify(payload),
+
+      cache: "no-store",
+
+      signal: controller.signal
+
+    });
+
+    console.log(
+      "[Cohere HTTP 상태]",
+      response.status
     );
 
     if (!response.ok) {
+
       throw new Error(
-        `Cohere 서버 오류: ${response.status}`
+        `Cohere 서버 HTTP 오류: ${response.status}`
       );
+
     }
 
-    const result = await response.json();
+    // ====================================
+    // 7. 서버 응답 한 번만 읽기
+    // ====================================
+
+    const rawResponse = await response.text();
+
+    let result;
+
+    try {
+
+      result = JSON.parse(rawResponse);
+
+    } catch (error) {
+
+      console.error(
+        "[Cohere JSON 파싱 오류]",
+        rawResponse
+      );
+
+      throw new Error(
+        "Cohere 서버 JSON 응답 형식 오류"
+      );
+
+    }
+
+    console.log(
+      "[Cohere 전체 서버 응답]",
+      result
+    );
+
+    // ====================================
+    // 8. 서버 응답 검증
+    // ====================================
 
     if (
+      !result ||
       result.status !== "verified" ||
-      !result.analysis
+      !result.analysis ||
+      typeof result.analysis !== "object" ||
+      Array.isArray(result.analysis)
     ) {
-      throw new Error("AI 분석 응답 검증 실패");
+
+      throw new Error(
+        result?.message ||
+        result?.error ||
+        "Cohere AI 분석 응답 검증 실패"
+      );
+
     }
 
     const a = result.analysis;
 
-    // 분석 결과 저장
+    console.log(
+      "[Cohere 분석 결과]",
+      a
+    );
+
+    // ====================================
+    // 9. 분석 결과 저장
+    // ====================================
+
     latestCohereAnalysis = a;
 
-    // 종합 위험도
+    // ====================================
+    // 10. 종합 위험도 표시
+    // ====================================
+
     const level = a.overall_level || "판단불가";
 
     const icons = {
+
       "평상시": "🟢",
+
       "관심": "🟡",
+
       "주의": "🟠",
+
       "위험": "🔴",
+
       "판단불가": "⚪"
+
     };
 
     setText(
@@ -3653,15 +3806,49 @@ console.log("[Cohere 응답 구조]", {
       `분석 신뢰도: ${a.confidence || "미확인"}`
     );
 
-    // 상세 분석 출력
-    setText("cohereSummary", a.summary);
-    setText("coherePrecip", a.precipitation);
-    setText("cohereTemperature", a.temperature);
-    setText("cohereHazards", a.hazards);
-    setText("cohereMudeung", a.mudeung);
-    setText("cohereWarning", a.official_warning);
-    setText("cohereAdvice", a.advice);
-    setText("cohereLimitations", a.limitations);
+    // ====================================
+    // 11. 상세 분석 결과 출력
+    // ====================================
+
+    const outputFields = {
+
+      cohereSummary: "summary",
+
+      coherePrecip: "precipitation",
+
+      cohereTemperature: "temperature",
+
+      cohereHazards: "hazards",
+
+      cohereMudeung: "mudeung",
+
+      cohereWarning: "official_warning",
+
+      cohereAdvice: "advice",
+
+      cohereLimitations: "limitations"
+
+    };
+
+    for (const [elementId, field] of
+      Object.entries(outputFields)) {
+
+      const value = a[field];
+
+      setText(
+        elementId,
+        value == null || value === ""
+          ? "해당 분석 항목 응답 없음"
+          : typeof value === "string"
+            ? value
+            : JSON.stringify(value, null, 2)
+      );
+
+    }
+
+    // ====================================
+    // 12. 최종 정상 수신 상태
+    // ====================================
 
     setText(
       "cohereStatus",
@@ -3673,9 +3860,17 @@ console.log("[Cohere 응답 구조]", {
       `Cohere AI 분석 완료 / ${formatTime()} / 모델 ${result.model || "미확인"}`
     );
 
+    console.log(
+      "[Cohere 분석 정상 완료]",
+      formatTime()
+    );
+
   } catch (error) {
 
-    console.error("Cohere AI 분석 오류:", error);
+    console.error(
+      "[Cohere AI 분석 오류]",
+      error
+    );
 
     setText(
       "cohereStatus",
@@ -3689,16 +3884,26 @@ console.log("[Cohere 응답 구조]", {
 
     setText(
       "cohereSummary",
-      `Cohere AI 연결 또는 분석에 실패했습니다. ${error.message}`
+      error.name === "AbortError"
+        ? "Cohere 서버 응답 시간 초과. 잠시 후 재시도하세요."
+        : `Cohere AI 분석 실패: ${error.message}`
+    );
+
+    setText(
+      "cohereUpdated",
+      `실패 시각: ${formatTime()}`
     );
 
   } finally {
+
+    clearTimeout(timeout);
 
     cohereBusy = false;
 
   }
 
-} 
+}
+
 
 </script>
 </html>
