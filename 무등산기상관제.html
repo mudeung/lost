@@ -1064,7 +1064,7 @@ footer {
 // ========================================
 
 const APP_CONFIG = {
-  // 기존 Cloudflare Workers 주소
+  // Cloudflare Workers 주소
   apiBase:
     "https://gwanju-weather.mudeungrescue.workers.dev",
 
@@ -1082,20 +1082,10 @@ const APP_CONFIG = {
   forecastHours: 12
 };
 
-  weatherApi:
-    typeof WEATHER_API !== "undefined"
-      ? WEATHER_API
-      : "https://api.open-meteo.com/v1/forecast",
-
-  refreshInterval: 10 * 60 * 1000,
-
-  requestTimeout: 20000,
-
-  forecastHours: 12
-};
-
+// ========================================
 // 무등산 기준 좌표
-// 기존 MUDEUNG 설정이 있다면 기존 좌표를 우선 사용
+// ========================================
+
 const PARK_LOCATION =
   typeof MUDEUNG !== "undefined"
     ? MUDEUNG
