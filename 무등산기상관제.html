@@ -3965,11 +3965,9 @@ console.log(
     // 10. 종합 위험도 표시
     // ====================================
 
-    
 const level =
   a.overall_level ??
   a.overallLevel ??
-  a.risk_level ??
   a.riskLevel ??
   "판단불가";
 
@@ -3988,94 +3986,128 @@ setText(
 
 setText(
   "cohereConfidence",
-  `분석 신뢰도: ${
-    a.confidence ??
-    a.analysis_confidence ??
-    "미확인"
-  }`
+  a.confidence
+    ? `분석 신뢰도: ${a.confidence}`
+    : "분석 신뢰도: 서버 미제공"
 );
 
 
-    // ====================================
-    // 11. 상세 분석 결과 출력
-    // ====================================
-
-   
 // ====================================
-// 11. 상세 분석 결과 출력
+// 11. Cohere 상세 분석 결과 정규화
+// ====================================
+
+const formatAnalysis = value => {
+
+  if (
+    value === null ||
+    value === undefined ||
+    value === ""
+  ) {
+    return "해당 분석 항목 응답 없음";
+  }
+
+  if (Array.isArray(value)) {
+    return value.length
+      ? value.map((item, index) => {
+          if (
+            typeof item === "object" &&
+            item !== null
+          ) {
+            return `${index + 1}. ${
+              Object.entries(item)
+                .map(([key, val]) =>
+                  `${key}: ${
+                    typeof val === "object"
+                      ? JSON.stringify(val)
+                      : val
+                  }`
+                )
+                .join("\n")
+            }`;
+          }
+
+          return `${index + 1}. ${item}`;
+        }).join("\n")
+      : "해당 분석 항목 없음";
+  }
+
+  if (typeof value === "object") {
+    return Object.entries(value)
+      .map(([key, val]) =>
+        `${key}: ${
+          typeof val === "object"
+            ? JSON.stringify(val)
+            : val
+        }`
+      )
+      .join("\n");
+  }
+
+  return String(value);
+};
+
+// ====================================
+// 실제 서버 응답 필드 연결
 // ====================================
 
 const outputFields = {
-  cohereSummary: [
-    "summary",
-    "briefing"
-  ],
 
-  coherePrecip: [
-    "precipitation",
-    "precipitation_analysis"
-  ],
+  cohereSummary:
+    a.summary,
 
-  cohereTemperature: [
-    "temperature",
-    "temperature_analysis"
-  ],
+  coherePrecip:
+    a.precipitation ??
+    a.precipitationAnalysis,
 
-  cohereHazards: [
-    "hazards",
-    "hazard_analysis"
-  ],
+  cohereTemperature:
+    a.temperature ??
+    a.temperatureAnalysis,
 
-  cohereMudeung: [
-    "mudeung",
-    "mudeung_analysis"
-  ],
+  cohereHazards:
+    a.majorRisks ??
+    a.hazards,
 
-  cohereWarning: [
-    "official_warning",
-    "warning_analysis"
-  ],
+  cohereMudeung:
+    a.mudeung ??
+    a.mudeungAnalysis ??
+    a.regionalAnalysis,
 
-  cohereAdvice: [
-    "advice",
-    "recommendations"
-  ],
+  cohereWarning:
+    a.warningStatus ??
+    a.official_warning,
 
-  cohereLimitations: [
-    "limitations",
-    "data_limitations"
-  ]
+  cohereAdvice:
+    a.safetyAdvice ??
+    a.advice,
+
+  cohereLimitations:
+    a.dataLimitations ??
+    a.limitations
+
 };
 
-for (const [elementId, fields] of
+// ====================================
+// 화면 출력
+// ====================================
+
+for (const [elementId, value] of
   Object.entries(outputFields)) {
 
-  const field = fields.find(
-    key =>
-      a[key] !== undefined &&
-      a[key] !== null &&
-      a[key] !== ""
+  setText(
+    elementId,
+    formatAnalysis(value)
   );
 
-  const value = field
-    ? a[field]
-    : null;
+}
 
-  let displayValue;
+// 종합 결론은 기존 브리핑에 포함
+if (a.conclusion) {
 
-  if (value === null) {
-    displayValue = "해당 분석 항목 응답 없음";
-  } else if (typeof value === "string") {
-    displayValue = value;
-  } else {
-    displayValue = JSON.stringify(
-      value,
-      null,
-      2
-    );
-  }
+  setText(
+    "cohereSummary",
+    `${formatAnalysis(a.summary)}\n\n[종합 결론]\n${formatAnalysis(a.conclusion)}`
+  );
 
-  setText(elementId, displayValue);
 }
 
     // ====================================
