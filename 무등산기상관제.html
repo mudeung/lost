@@ -713,6 +713,76 @@ footer {
   </button>
 </section>
 
+
+<!-- Cohere AI 전문 기상 분석 -->
+<section class="card" id="cohereWeatherCard">
+
+  <div class="row">
+    <h2>🧠 Cohere AI 기상 전문 분석</h2>
+    <span class="status" id="cohereStatus">
+      분석 대기
+    </span>
+  </div>
+
+  <div class="metric">
+    <div class="muted">🌦 AI 종합 위험 판정</div>
+    <b id="cohereRisk">분석 대기</b>
+    <p class="small" id="cohereConfidence">
+      분석 신뢰도 확인 대기
+    </p>
+  </div>
+
+  <div class="metric" style="margin-top:10px">
+    <b>📋 종합 기상 브리핑</b>
+    <p id="cohereSummary">분석 대기</p>
+  </div>
+
+  <div class="metric" style="margin-top:10px">
+    <b>🌧 강수·대설 분석</b>
+    <p id="coherePrecip">분석 대기</p>
+  </div>
+
+  <div class="metric" style="margin-top:10px">
+    <b>🌡 기온·풍속 변화 분석</b>
+    <p id="cohereTemperature">분석 대기</p>
+  </div>
+
+  <div class="metric" style="margin-top:10px">
+    <b>🚨 복합재난 위험 분석</b>
+    <p id="cohereHazards">분석 대기</p>
+  </div>
+
+  <div class="metric" style="margin-top:10px">
+    <b>🏔 무등산 탐방 위험 분석</b>
+    <p id="cohereMudeung">분석 대기</p>
+  </div>
+
+  <div class="metric" style="margin-top:10px">
+    <b>🚨 공식 기상특보 분석</b>
+    <p id="cohereWarning">분석 대기</p>
+  </div>
+
+  <div class="metric" style="margin-top:10px">
+    <b>🛡 안전 대응 권고</b>
+    <p id="cohereAdvice">분석 대기</p>
+  </div>
+
+  <div class="metric" style="margin-top:10px">
+    <b>📡 데이터 한계 및 미확인 사항</b>
+    <p id="cohereLimitations">분석 대기</p>
+  </div>
+
+  <p class="small" id="cohereUpdated">
+    최종 분석 시각 대기
+  </p>
+
+  <button onclick="runCohereAnalysis()">
+    🧠 Cohere AI 기상 재분석
+  </button>
+
+</section>
+
+  
 <!-- 무등산 위험관제 -->
 <section class="card" id="mudeungRiskCard">
 
@@ -2983,6 +3053,11 @@ async function refreshAll() {
 
     const results = await Promise.allSettled(tasks);
 
+    // 기상자료 수집 이후 Cohere AI 분석
+if (latestParkWeather) {
+  await runCohereAnalysis();
+}
+
     const failed = results.filter(
       result => result.status === "rejected"
     );
@@ -3329,6 +3404,240 @@ function printWeatherReport() {
 
 }
 
+
+// ========================================
+// 31. Cohere AI 기상 전문 분석
+// ========================================
+
+let cohereBusy = false;
+let latestCohereAnalysis = null;
+
+async function runCohereAnalysis() {
+
+  if (cohereBusy) return;
+
+  if (!latestParkWeather) {
+    setText("cohereStatus", "기상자료 대기");
+    return;
+  }
+
+  if (!APP_CONFIG.apiBase) {
+    setText("cohereStatus", "서버 주소 미설정");
+    return;
+  }
+
+  cohereBusy = true;
+
+  setText("cohereStatus", "Cohere 분석 중");
+
+  setText("cohereRisk", "🧠 AI 분석 진행 중");
+
+  try {
+
+    const park = latestParkWeather;
+    const c = park.current;
+    const h = park.hourly;
+
+    const currentTime = new Date(c.time).getTime();
+
+    const startIndex = h.time.reduce(
+      (best, time, i) => {
+        const diff = Math.abs(
+          new Date(time).getTime() - currentTime
+        );
+
+        return diff < best.diff
+          ? { index: i, diff }
+          : best;
+      },
+      { index: 0, diff: Infinity }
+    ).index;
+
+    const endIndex = Math.min(
+      startIndex + 12,
+      h.time.length
+    );
+
+    // 무등산 12시간 예보
+    const parkForecast = [];
+
+    for (let i = startIndex; i < endIndex; i++) {
+
+      parkForecast.push({
+        time: h.time[i],
+        temperature: h.temperature_2m[i],
+        apparentTemperature: h.apparent_temperature[i],
+        precipitation: h.precipitation[i],
+        precipitationProbability:
+          h.precipitation_probability[i],
+        snowfall: h.snowfall[i],
+        windSpeed: h.wind_speed_10m[i],
+        windGusts: h.wind_gusts_10m[i],
+        weatherCode: h.weather_code[i]
+      });
+
+    }
+
+    // GPS 자료는 선택적으로 전달
+    const gpsData = latestWeather
+      ? {
+          current: latestWeather.current,
+          forecast: latestWeather.hourly
+        }
+      : null;
+
+    // 공식 특보 수신 상태 구분
+    const warningData = Array.isArray(latestWarnings)
+      ? {
+          received: true,
+          count: latestWarnings.length,
+          items: latestWarnings
+        }
+      : {
+          received: false,
+          message: "공식 특보 자료 확인 불가"
+        };
+
+    const payload = {
+
+      region: "광주광역시·전라남도",
+
+      park: "무등산국립공원",
+
+      analysisTime: formatTime(),
+
+      dataSources: {
+        parkWeather: "Open-Meteo",
+        gpsWeather: gpsData
+          ? "Open-Meteo GPS"
+          : "GPS 미수신",
+        officialWarnings: "기상청 API HUB"
+      },
+
+      parkWeather: {
+        current: c,
+        forecast: parkForecast
+      },
+
+      gpsWeather: gpsData,
+
+      officialWarnings: warningData,
+
+      existingRiskAssessment: {
+        parkScore: $("parkScore")?.textContent || "",
+        parkRisk: $("parkRisk")?.textContent || "",
+        aiRisk: $("aiRisk")?.textContent || ""
+      },
+
+      dataLimitations: [
+        "현장 관측자료 미연동",
+        "실제 계곡 수위 미연동",
+        "토양 포화도 미연동",
+        "탐방로 노면 상태 미연동",
+        "태풍 공식 자료 미연동"
+      ]
+
+    };
+
+    const response = await fetch(
+      `${APP_CONFIG.apiBase.replace(/\/$/, "")}/api/ai/weather-analysis`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload),
+        cache: "no-store"
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(
+        `Cohere 서버 오류: ${response.status}`
+      );
+    }
+
+    const result = await response.json();
+
+    if (
+      result.status !== "verified" ||
+      !result.analysis
+    ) {
+      throw new Error("AI 분석 응답 검증 실패");
+    }
+
+    const a = result.analysis;
+
+    // 분석 결과 저장
+    latestCohereAnalysis = a;
+
+    // 종합 위험도
+    const level = a.overall_level || "판단불가";
+
+    const icons = {
+      "평상시": "🟢",
+      "관심": "🟡",
+      "주의": "🟠",
+      "위험": "🔴",
+      "판단불가": "⚪"
+    };
+
+    setText(
+      "cohereRisk",
+      `${icons[level] || "⚪"} ${level}`
+    );
+
+    setText(
+      "cohereConfidence",
+      `분석 신뢰도: ${a.confidence || "미확인"}`
+    );
+
+    // 상세 분석 출력
+    setText("cohereSummary", a.summary);
+    setText("coherePrecip", a.precipitation);
+    setText("cohereTemperature", a.temperature);
+    setText("cohereHazards", a.hazards);
+    setText("cohereMudeung", a.mudeung);
+    setText("cohereWarning", a.official_warning);
+    setText("cohereAdvice", a.advice);
+    setText("cohereLimitations", a.limitations);
+
+    setText(
+      "cohereStatus",
+      "분석 완료"
+    );
+
+    setText(
+      "cohereUpdated",
+      `Cohere AI 분석 완료 / ${formatTime()} / 모델 ${result.model || "미확인"}`
+    );
+
+  } catch (error) {
+
+    console.error("Cohere AI 분석 오류:", error);
+
+    setText(
+      "cohereStatus",
+      "분석 실패"
+    );
+
+    setText(
+      "cohereRisk",
+      "⚠️ AI 분석 불가"
+    );
+
+    setText(
+      "cohereSummary",
+      `Cohere AI 연결 또는 분석에 실패했습니다. ${error.message}`
+    );
+
+  } finally {
+
+    cohereBusy = false;
+
+  }
+
+} 
 
 </script>
 </html>
