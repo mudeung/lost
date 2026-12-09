@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -516,6 +515,7 @@ let refreshTimer = null;
 let busy = false;
 let aiBusy = false;
 let parkBusy = false;
+
 let warningRequest = null;
 let parkWeatherRequest = null;
 
@@ -1113,6 +1113,379 @@ function renderWarnings(containerId, statusId, items) {
   `).join("");
 }
 
+
+// ========================================
+// 13. AI 기상 종합 분석
+// ========================================
+
+function runAIAnalysis() {
+
+  if (aiBusy || !latestWeather) return;
+
+  aiBusy = true;
+
+  try {
+
+    const c = latestWeather.current;
+    const h = latestWeather.hourly;
+
+    const temp = number(c.temperature_2m);
+    const humidity = number(c.relative_humidity_2m);
+    const wind = number(c.wind_speed_10m);
+    const rain = max(h.precipitation);
+    const snow = max(h.snowfall);
+    const pop = max(h.precipitationProbability);
+
+    let score = 0;
+    const hazards = [];
+
+    // 강수 위험
+    if (rain >= 30) {
+      score += 3;
+      hazards.push("강한 강수 가능성");
+    } else if (rain >= 10) {
+      score += 2;
+      hazards.push("강수량 증가");
+    } else if (rain > 0 || pop >= 60) {
+      score += 1;
+      hazards.push("비 예보");
+    }
+
+    // 적설 위험
+    if (snow >= 5) {
+      score += 3;
+      hazards.push("적설 증가");
+    } else if (snow >= 1) {
+      score += 2;
+      hazards.push("눈 예보");
+    }
+
+    // 강풍 위험
+    if (wind >= 17) {
+      score += 3;
+      hazards.push("강풍");
+    } else if (wind >= 10) {
+      score += 2;
+      hazards.push("강한 바람");
+    } else if (wind >= 7) {
+      score += 1;
+      hazards.push("바람 주의");
+    }
+
+    // 한파 위험
+    if (temp <= -15) {
+      score += 3;
+      hazards.push("극심한 저온");
+    } else if (temp <= -10) {
+      score += 2;
+      hazards.push("한파 가능성");
+    } else if (temp <= -5) {
+      score += 1;
+      hazards.push("저온 주의");
+    }
+
+    // 습도 참고
+    if (humidity >= 90) {
+      hazards.push("높은 습도");
+    }
+
+    score = Math.min(score, 15);
+
+    let level = "평상시";
+    let icon = "🟢";
+    let advice = "일반적인 야외활동이 가능합니다.";
+
+    if (score >= 9) {
+      level = "위험";
+      icon = "🔴";
+      advice = "기상 상황을 지속적으로 확인하고 위험한 야외활동을 자제하세요.";
+    } else if (score >= 5) {
+      level = "주의";
+      icon = "🟠";
+      advice = "기상 변화에 주의하고 야외활동 전 최신 예보를 확인하세요.";
+    } else if (score >= 2) {
+      level = "관심";
+      icon = "🟡";
+      advice = "우산과 방한 장비 등 기상 상황에 맞는 준비가 필요합니다.";
+    }
+
+    const warningCount = Array.isArray(latestWarnings)
+      ? latestWarnings.length
+      : null;
+
+    setText("aiRisk", `${icon} ${level}`);
+    setText("aiLevel", level);
+    setText("aiScore", `${score}점 / 15점`);
+    setText("aiStatus", "분석 완료");
+
+    setText(
+      "aiSummary",
+      `현재 기온 ${temp}℃, 습도 ${humidity}%, 풍속 ${wind}m/s입니다. 향후 시간별 예보를 종합한 위험도는 ${level}입니다.`
+    );
+
+    setText(
+      "aiPrecip",
+      `예보 강수량 최대 ${rain}mm, 적설량 최대 ${snow}cm, 강수확률 최대 ${pop}%입니다.`
+    );
+
+    setText(
+      "aiTemperature",
+      `현재 기온 ${temp}℃이며 향후 예보 기온은 ${min(h.temperature, temp)}℃부터 ${max(h.temperature)}℃까지입니다.`
+    );
+
+    setText(
+      "aiHazard",
+      hazards.length
+        ? hazards.join(" · ") +
+          (warningCount === null
+            ? " / 공식 특보 미확인"
+            : ` / 확인된 특보 ${warningCount}건`)
+        : warningCount === null
+          ? "뚜렷한 자체 분석 위험요인은 없으나 공식 특보는 미확인입니다."
+          : warningCount > 0
+            ? `자체 분석 위험요인은 낮으나 공식 특보 ${warningCount}건이 확인되었습니다.`
+            : "현재 분석에서 뚜렷한 위험요인은 발견되지 않았습니다."
+    );
+
+    setText("aiAdvice", advice);
+
+    setText(
+      "aiUpdated",
+      "분석 시각: " + formatTime()
+    );
+
+  } catch (error) {
+
+    console.error("AI 기상 분석 오류", error);
+
+    setText("aiStatus", "분석 실패");
+    setText("aiSummary", "기상 분석 중 오류가 발생했습니다.");
+
+  } finally {
+
+    aiBusy = false;
+
+  }
+}
+
+
+// ========================================
+// 14. 무등산국립공원 위험관제
+// ========================================
+
+async function runParkAnalysis() {
+
+  if (parkBusy) return;
+
+  parkBusy = true;
+
+  setText("parkStatus", "분석 중");
+
+  try {
+
+    const data = await getParkWeather();
+
+    const c = data.current;
+    const h = data.hourly;
+
+    const temp = number(c.temperature_2m);
+    const wind = number(c.wind_speed_10m);
+    const gust = number(c.wind_gusts_10m);
+
+    const rain = max(h.precipitation);
+    const snow = max(h.snowfall);
+
+    const rainRisk =
+      rain >= 30 ? 3 :
+      rain >= 10 ? 2 :
+      rain > 0 ? 1 : 0;
+
+    const snowRisk =
+      snow >= 5 ? 3 :
+      snow >= 1 ? 2 :
+      snow > 0 ? 1 : 0;
+
+    const windRisk =
+      Math.max(wind, gust) >= 17 ? 3 :
+      Math.max(wind, gust) >= 10 ? 2 :
+      Math.max(wind, gust) >= 7 ? 1 : 0;
+
+    // Open-Meteo만으로 태풍 발생 여부를 판정할 수 없음
+    const typhoonRisk = 0;
+
+    const coldRisk =
+      temp <= -15 ? 3 :
+      temp <= -10 ? 2 :
+      temp <= -5 ? 1 : 0;
+
+    const risks = [
+      rainRisk,
+      snowRisk,
+      windRisk,
+      typhoonRisk,
+      coldRisk
+    ];
+
+    const score = Math.min(
+      risks.reduce((a, b) => a + b, 0),
+      15
+    );
+
+    function riskName(value) {
+      if (value >= 3) return "🔴 높음";
+      if (value === 2) return "🟠 주의";
+      if (value === 1) return "🟡 관심";
+      return "🟢 낮음";
+    }
+
+    const fields = [
+      ["parkRainRisk", "parkRainScore", rainRisk],
+      ["parkSnowRisk", "parkSnowScore", snowRisk],
+      ["parkWindRisk", "parkWindScore", windRisk],
+      ["parkTyphoonRisk", "parkTyphoonScore", typhoonRisk],
+      ["parkColdRisk", "parkColdScore", coldRisk]
+    ];
+
+    fields.forEach(([riskId, scoreId, value]) => {
+
+      setText(riskId, riskName(value));
+      setText(scoreId, `${value}점 / 3점`);
+
+    });
+
+    let level = "평상시";
+    let icon = "🟢";
+
+    if (score >= 9) {
+      level = "위험";
+      icon = "🔴";
+    } else if (score >= 5) {
+      level = "주의";
+      icon = "🟠";
+    } else if (score >= 2) {
+      level = "관심";
+      icon = "🟡";
+    }
+
+    setText("parkRisk", `${icon} ${level}`);
+    setText("parkScore", `${score}점 / 15점`);
+    setText("parkStatus", "분석 완료");
+
+    setText(
+      "parkLevelDescription",
+      `무등산 현재 기온 ${temp}℃ · 풍속 ${wind}m/s · 돌풍 ${gust}m/s`
+    );
+
+    const hazardList = [];
+
+    if (rainRisk) hazardList.push("강수 위험");
+    if (snowRisk) hazardList.push("적설 및 결빙 위험");
+    if (windRisk) hazardList.push("강풍 및 돌풍 위험");
+    if (coldRisk) hazardList.push("저온 및 한파 위험");
+
+    setText(
+      "parkBrief",
+      `무등산 기상자료 분석 결과 종합 위험도는 ${level}입니다. 현재 기온 ${temp}℃이며 시간별 예보를 기준으로 위험요인을 평가했습니다.`
+    );
+
+    setText(
+      "parkHazards",
+      hazardList.length
+        ? hazardList.join(" · ")
+        : "현재 자체 분석에서 뚜렷한 기상 위험요인은 발견되지 않았습니다."
+    );
+
+    let advice = "탐방 전 최신 기상정보와 국립공원 통제 여부를 확인하세요.";
+
+    if (score >= 9) {
+      advice = "탐방을 자제하고 급격한 기상 악화에 대비하세요. 공식 통제 및 안전 안내를 확인하세요.";
+    } else if (score >= 5) {
+      advice = "산행을 신중히 판단하고 위험 구간과 능선 이동에 주의하세요.";
+    } else if (score >= 2) {
+      advice = "방한·방수 장비를 준비하고 기상 변화를 수시로 확인하세요.";
+    }
+
+    setText("parkAdvice", advice);
+
+    // 공식 특보와 자체 위험도는 별도로 표시
+    if (Array.isArray(latestWarnings)) {
+
+      const parkWarnings = latestWarnings.filter(item => {
+
+        const area = [
+          item.region,
+          item.area,
+          item.title
+        ].join(" ");
+
+        return /광주|전남|전라남도|무등산/.test(area);
+
+      });
+
+      if (parkWarnings.length) {
+
+        setText(
+          "parkOfficialWarning",
+          `🚨 관련 특보 ${parkWarnings.length}건`
+        );
+
+        setText(
+          "parkWarningDetail",
+          parkWarnings.map(item =>
+            `${item.title || "기상특보"} / ${item.region || item.area || "-"} / ${item.levelName || "-"}`
+          ).join(" · ")
+        );
+
+      } else {
+
+        setText(
+          "parkOfficialWarning",
+          "조회된 관련 특보 없음"
+        );
+
+        setText(
+          "parkWarningDetail",
+          "광주·전남 특보 조회 결과 기준입니다."
+        );
+
+      }
+
+    } else {
+
+      setText(
+        "parkOfficialWarning",
+        "공식 특보 확인 불가"
+      );
+
+      setText(
+        "parkWarningDetail",
+        "특보 자료 조회에 실패했습니다. 특보 없음으로 간주하지 않습니다."
+      );
+
+    }
+
+    setText(
+      "parkUpdated",
+      "최종 분석: " + formatTime()
+    );
+
+  } catch (error) {
+
+    console.error("무등산 분석 오류", error);
+
+    setText("parkStatus", "조회 실패");
+    setText("parkRisk", "⚠️ 분석 불가");
+    setText("parkOfficialWarning", "특보 확인 불가");
+    setText("parkBrief", "무등산 기상자료 조회에 실패했습니다.");
+
+  } finally {
+
+    parkBusy = false;
+
+  }
+}
+
+
 // ========================================
 // 자동 갱신 시스템
 // ========================================
@@ -1139,8 +1512,34 @@ $("autoRefresh").addEventListener("change", () => {
 
 setupAutoRefresh();
 
+
 // ========================================
-// 13. Windy 지도
+// 15. 초기 실행
+// ========================================
+
+window.addEventListener("DOMContentLoaded", () => {
+
+  setupAutoRefresh();
+
+  // 서버 상태 확인
+  checkServer().then(ok => {
+
+    if (ok) {
+      console.log("기상관제 서버 연결 정상");
+    } else {
+      console.warn("특보 중계 서버 연결 확인 필요");
+    }
+
+  });
+
+  // 무등산은 GPS 없이도 독립적으로 분석
+  runParkAnalysis();
+
+});
+
+
+// ========================================
+// 16. Windy 지도
 // ========================================
 
 function showWindy() {
