@@ -388,19 +388,139 @@ footer {
   }
 }
 
+
+/* =================================
+   전문 기상관제 디자인
+================================= */
+
+.main-header {
+  padding: 18px 0 24px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
+}
+
+.system-label {
+  color: var(--cyan);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  margin-bottom: 8px;
+}
+
+.header-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.live-indicator {
+  font-size: 11px;
+  font-weight: bold;
+  color: var(--green);
+  letter-spacing: 1px;
+}
+
+.live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: var(--green);
+  border-radius: 50%;
+  margin-right: 6px;
+  box-shadow: 0 0 10px var(--green);
+}
+
+.connection-panel {
+  border-color: #365675;
+  background: linear-gradient(
+    145deg,
+    #172c45,
+    #101d31
+  );
+}
+
+.connection-panel .metric {
+  border-left: 3px solid var(--cyan);
+}
+
+#parkRisk,
+#aiRisk {
+  letter-spacing: -1px;
+}
+
+.metric {
+  transition: border-color .2s, transform .2s;
+}
+
+.metric:hover {
+  border-color: #52769c;
+  transform: translateY(-2px);
+}
+
+.card h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status {
+  letter-spacing: .3px;
+  font-weight: 700;
+}
+
+@media(max-width:600px) {
+  .main-header {
+    align-items: flex-start;
+  }
+
+  .header-right {
+    align-items: flex-start;
+  }
+
+  .system-label {
+    font-size: 9px;
+  }
+}
+
+/* 인쇄 시 전문 보고서 */
+@media print {
+  body {
+    background: white !important;
+    color: black !important;
+  }
+
+  .card {
+    box-shadow: none !important;
+    border: 1px solid #bbb !important;
+  }
+
+  button {
+    display: none !important;
+  }
+}
+
 </style>
 </head>
 <body>
 <div class="container">
 
-<header>
-  <div>
-    <h1>🌦 광주전남 기상관제</h1>
+<header class="main-header">
+  <div class="header-left">
+    <div class="system-label">WEATHER DISASTER MONITORING SYSTEM</div>
+    <h1>🌦 광주·전남 통합 기상관제</h1>
     <div class="muted">
-      GPS 기반 실시간 날씨 및 기상특보
+      GPS 실시간 기상정보 · 기상특보 · 무등산 재난위험 분석
     </div>
   </div>
-  <span class="status" id="connection">대기 중</span>
+
+  <div class="header-right">
+    <span class="status" id="connection">시스템 연결 확인 중</span>
+    <div class="live-indicator">
+      <span class="live-dot"></span>
+      LIVE MONITORING
+    </div>
+  </div>
 </header>
 
 <!-- GPS 위치 -->
@@ -412,6 +532,72 @@ footer {
   <div id="location">GPS 확인 대기</div>
   <p class="small" id="coordinates">좌표 미확인</p>
   <p class="small" id="updated">조회 대기</p>
+</section>
+
+<!-- 통합 데이터 연결 현황판 -->
+<section class="card connection-panel">
+
+  <div class="row">
+    <h2>📡 기상 데이터 연결 현황</h2>
+    <span class="status">DATA MONITORING</span>
+  </div>
+
+  <div class="grid">
+
+    <!-- 무등산 기상자료 -->
+    <div class="metric">
+      <div class="muted">
+        📡 무등산 기상자료 연결 상태
+      </div>
+
+      <b class="good">정상 조회 완료</b>
+
+      <p class="small" id="parkDataStatus">
+        자료 조회 대기
+      </p>
+    </div>
+
+    <!-- GPS 기상자료 -->
+    <div class="metric">
+      <div class="muted">
+        📡 GPS 기상자료 연결 상태
+      </div>
+
+      <b class="good">정상 조회 대기</b>
+
+      <p class="small" id="gpsDataStatus">
+        GPS 위치 확인 대기
+      </p>
+    </div>
+
+    <!-- 서버 연결 -->
+    <div class="metric">
+      <div class="muted">
+        🌐 기상 중계 서버
+      </div>
+
+      <b id="serverStatus">확인 중</b>
+
+      <p class="small">
+        Cloudflare Workers
+      </p>
+    </div>
+
+    <!-- 최종 수신 -->
+    <div class="metric">
+      <div class="muted">
+        🕒 최종 기상자료 수신
+      </div>
+
+      <b id="dataLastUpdate">수신 대기</b>
+
+      <p class="small">
+        마지막 정상 수신 시각
+      </p>
+    </div>
+
+  </div>
+
 </section>
 
 <!-- 현재 날씨 -->
@@ -565,7 +751,8 @@ footer {
   </div>
 
   
-<h2 style="margin-top:18px">🌧 5대 기상 위험도</h2>
+
+<h2 style="margin-top:18px">🌧 5대 기상 위험도 및 태풍 정보</h2>
 
 <div class="grid">
 
@@ -594,18 +781,18 @@ footer {
   </div>
 
   <div class="metric">
-  🔥 폭염
-  <b id="parkHeatRisk">대기</b>
-  <p class="small" id="parkHeatScore">0점 / 3점</p>
-</div>
+    🔥 폭염
+    <b id="parkHeatRisk">대기</b>
+    <p class="small" id="parkHeatScore">0점 / 3점</p>
+  </div>
 
-<div class="metric">
-  🌀 태풍 공식 위험정보
-  <b id="parkTyphoonRisk">⚪ 미확인</b>
-  <p class="small" id="parkTyphoonScore">
-    공식 태풍 자료 미연동 · 점수 산정 제외
-  </p>
-</div>
+  <div class="metric">
+    🌀 태풍 공식 위험정보
+    <b id="parkTyphoonRisk">⚪ 미확인</b>
+    <p class="small" id="parkTyphoonScore">
+      공식 태풍 자료 미연동 · 점수 산정 제외
+    </p>
+  </div>
 
 </div>
 
@@ -862,14 +1049,21 @@ async function checkServer() {
       throw new Error("서버 상태 확인 실패");
     }
 
+    setText("serverStatus", "정상 연결");
+    $("serverStatus").className = "good";
+
     console.log("Workers 정상 연결", data);
+
     return true;
 
   } catch (error) {
 
-    console.error("서버 연결 실패", error);
-    return false;
+    setText("serverStatus", "연결 실패");
+    $("serverStatus").className = "error";
 
+    console.error("서버 연결 실패", error);
+
+    return false;
   }
 }
 
@@ -1420,25 +1614,34 @@ async function refreshAll() {
     const warningOK =
       results[1].status === "fulfilled";
 
-    // 성공한 경우에만 정상 데이터 갱신
-    if (weatherOK) {
+    
+// 성공한 경우에만 정상 데이터 갱신
+if (weatherOK) {
 
-      latestWeather = results[0].value;
-      weatherLastSuccessAt = Date.now();
+  latestWeather = results[0].value;
+  weatherLastSuccessAt = Date.now();
 
-      runAIAnalysis();
+  // 최종 기상자료 수신 시각
+  setText(
+    "dataLastUpdate",
+    formatTime(weatherLastSuccessAt)
+  );
 
-      setText(
-  "gpsDataStatus",
-  `GPS 정상 수신
+  // GPS 기상자료 연결 상태
+  setText(
+    "gpsDataStatus",
+    `GPS 정상 수신
 위도 ${gps.lat.toFixed(6)}
 경도 ${gps.lon.toFixed(6)}
 위치 정확도 ±${Math.round(lastGPSAccuracy)}m
 최종 위치 확인: ${formatTime(gpsLastSuccessAt)}
 최종 기상자료 수신: ${formatTime(weatherLastSuccessAt)}`
-);
+  );
 
-    } else {
+  // AI 기상 분석
+  runAIAnalysis();
+
+} else {
 
       setText(
         "gpsDataStatus",
