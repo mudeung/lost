@@ -706,24 +706,6 @@ footer {
     <p id="aiAdvice">분석 대기</p>
   </div>
 
-  <div class="metric" style="margin-top:10px">
-    <div class="muted">📊 종합 위험도</div>
-    <b id="aiLevel">평가 대기</b>
-    <p class="small" id="aiScore">분석 점수 대기</p>
-  </div>
-
-  <div class="metric" style="margin-top:12px">
-    <b>📊 종합 위험도 판정 기준</b>
-    <p>🟢 0~1점 : 평상시</p>
-    <p>🟡 2~4점 : 관심</p>
-    <p>🟠 5~8점 : 주의</p>
-    <p>🔴 9~15점 : 위험</p>
-    <p class="small">
-      자체 규칙 기반 참고 점수이며
-      공식 기상특보 등급이 아닙니다.
-    </p>
-  </div>
-
   <p class="small" id="aiUpdated">분석 시각 대기</p>
 
   <button class="secondary" onclick="runAIAnalysis()">
@@ -740,10 +722,6 @@ footer {
   </div>
 
   <div class="metric">
-    <div class="muted">📊 종합 위험도</div>
-    <div id="parkRisk" style="font-size:30px;font-weight:bold">
-      분석 대기
-    </div>
     <b id="parkScore">0점 / 15점</b>
     <p id="parkLevelDescription" class="small">
       기상자료 조회 대기
@@ -821,6 +799,50 @@ footer {
     <p id="parkAdvice">분석 대기</p>
   </div>
 
+  <p class="small" id="parkUpdated">최종 분석 시각 대기</p>
+
+  <button class="secondary" onclick="runParkAnalysis()">
+    무등산 위험도 재분석
+  </button>
+
+</section>
+
+
+<!-- 통합 종합 위험도 판정 기준 -->
+<section class="card" id="unifiedRiskGuide">
+
+  <h2>🚨 통합 종합 위험도 판정 기준</h2>
+
+  <p class="small">
+    광주·전남 기상관제 및 무등산국립공원 위험관제 공통 기준
+  </p>
+
+  <div class="grid">
+
+    <div class="metric">
+      <b class="good">🟢 평상시</b>
+      <p>0~1점</p>
+      <p class="small">특이 위험요인 낮음</p>
+    </div>
+
+    <div class="metric">
+      <b class="warning">🟡 관심</b>
+      <p>2~4점</p>
+      <p class="small">기상 변화 및 위험요인 주시</p>
+    </div>
+
+    <div class="metric">
+      <b style="color:var(--orange)">🟠 주의</b>
+      <p>5~8점</p>
+      <p class="small">야외활동 및 안전사고 주의</p>
+    </div>
+
+    <div class="metric">
+      <b class="error">🔴 위험</b>
+      <p>9~15점</p>
+      <p class="small">위험요인 증가, 활동 자제 검토</p>
+    </div>
+
   <div class="metric" style="margin-top:10px">
     <b>📊 종합 위험도 판정 기준</b>
     <p>🟢 0~1점 : 평상시</p>
@@ -831,15 +853,21 @@ footer {
       자체 규칙 기반 참고 분석이며 공식 특보를 대체하지 않습니다.
       태풍 위험도는 별도 공식 자료 연동 전까지 미확인입니다.
     </p>
+
   </div>
 
-  <p class="small" id="parkUpdated">최종 분석 시각 대기</p>
-
-  <button class="secondary" onclick="runParkAnalysis()">
-    무등산 위험도 재분석
-  </button>
+  <div class="metric" style="margin-top:12px">
+    <b>📋 위험도 산정 안내</b>
+    <p class="small">
+      AI 기상 위험도와 무등산 위험도는 각각 독립적으로 산정합니다.
+      두 위험도의 점수를 합산하지 않습니다.
+      본 기준은 자체 분석용 참고 기준이며 공식 기상특보나
+      국립공원 통제 기준을 대체하지 않습니다.
+    </p>
+  </div>
 
 </section>
+
 
 <!-- 전라도 전체 특보 -->
 <section class="card">
