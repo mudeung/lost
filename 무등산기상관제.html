@@ -807,67 +807,74 @@ footer {
 
 </section>
 
-
 <!-- 통합 종합 위험도 판정 기준 -->
 <section class="card" id="unifiedRiskGuide">
 
   <h2>🚨 통합 종합 위험도 판정 기준</h2>
 
   <p class="small">
-    광주·전남 기상관제 및 무등산국립공원 위험관제 공통 기준
+    광주·전남 기상관제 및 무등산국립공원 공통 판정 기준
   </p>
+
+  <!-- 현재 AI 위험도 -->
+  <div class="metric">
+    <div class="muted">🌦 현재 광주·전남 기상 위험도</div>
+    <b id="unifiedAiRisk">분석 대기</b>
+    <p id="unifiedAiScore" class="small">점수 확인 대기</p>
+  </div>
+
+  <!-- 현재 무등산 위험도 -->
+  <div class="metric" style="margin-top:10px">
+    <div class="muted">🏔 현재 무등산 위험도</div>
+    <b id="unifiedParkRisk">분석 대기</b>
+    <p id="unifiedParkScore" class="small">점수 확인 대기</p>
+  </div>
+
+  <h2 style="margin-top:20px">📊 공통 위험도 판정 기준</h2>
 
   <div class="grid">
 
     <div class="metric">
       <b class="good">🟢 평상시</b>
-      <p>0~1점</p>
+      <b>0~1점</b>
       <p class="small">특이 위험요인 낮음</p>
     </div>
 
     <div class="metric">
       <b class="warning">🟡 관심</b>
-      <p>2~4점</p>
+      <b>2~4점</b>
       <p class="small">기상 변화 및 위험요인 주시</p>
     </div>
 
     <div class="metric">
       <b style="color:var(--orange)">🟠 주의</b>
-      <p>5~8점</p>
+      <b>5~8점</b>
       <p class="small">야외활동 및 안전사고 주의</p>
     </div>
 
     <div class="metric">
       <b class="error">🔴 위험</b>
-      <p>9~15점</p>
+      <b>9~15점</b>
       <p class="small">위험요인 증가, 활동 자제 검토</p>
     </div>
-
-  <div class="metric" style="margin-top:10px">
-    <b>📊 종합 위험도 판정 기준</b>
-    <p>🟢 0~1점 : 평상시</p>
-    <p>🟡 2~4점 : 관심</p>
-    <p>🟠 5~8점 : 주의</p>
-    <p>🔴 9~15점 : 위험</p>
-    <p class="small">
-      자체 규칙 기반 참고 분석이며 공식 특보를 대체하지 않습니다.
-      태풍 위험도는 별도 공식 자료 연동 전까지 미확인입니다.
-    </p>
 
   </div>
 
   <div class="metric" style="margin-top:12px">
-    <b>📋 위험도 산정 안내</b>
+    <b>📋 판정 적용 안내</b>
     <p class="small">
-      AI 기상 위험도와 무등산 위험도는 각각 독립적으로 산정합니다.
-      두 위험도의 점수를 합산하지 않습니다.
-      본 기준은 자체 분석용 참고 기준이며 공식 기상특보나
-      국립공원 통제 기준을 대체하지 않습니다.
+      AI 기상 위험도와 무등산 위험도는 각각의 기상자료를
+      기반으로 독립 산정합니다.
+      두 점수를 합산하지 않습니다.
+      공식 기상특보 및 국립공원 통제정보를 별도로 확인해야 합니다.
     </p>
   </div>
 
-</section>
+  <p class="small" id="unifiedRiskUpdated">
+    최종 위험도 갱신 대기
+  </p>
 
+</section>
 
 <!-- 전라도 전체 특보 -->
 <section class="card">
@@ -1986,6 +1993,11 @@ function runAIAnalysis() {
     setText("aiLevel", level);
     setText("aiScore", `${score}점 / 15점`);
 
+    // 통합 위험도 현황판 연결
+setText("unifiedAiRisk", `${icon} ${level}`);
+setText("unifiedAiScore", `${score}점 / 15점`);
+setText("unifiedRiskUpdated", `최종 갱신: ${formatTime()}`);
+    
     setText(
       "aiStatus",
       "분석 완료"
@@ -1995,8 +2007,6 @@ function runAIAnalysis() {
       "aiUpdated",
       `분석 시각: ${formatTime()}`
     );
-
-
 
   } catch (error) {
 
@@ -2151,6 +2161,11 @@ async function runParkAnalysis() {
     setText("parkRisk", `${icon} ${level}`);
     setText("parkScore", `${score}점 / 15점`);
 
+    // 통합 위험도 현황판 연결
+setText("unifiedParkRisk", `${icon} ${level}`);
+setText("unifiedParkScore", `${score}점 / 15점`);
+setText("unifiedRiskUpdated", `최종 갱신: ${formatTime()}`);
+    
     setText(
       "parkLevelDescription",
       `기온 ${temp}℃ / 체감온도 ${apparent}℃ / 예보 최대 체감온도 ${maxApparent}℃ / 풍속 ${wind}m/s / 돌풍 ${gust}m/s`
