@@ -1,0 +1,218 @@
+
+const SHEET_NAME = "위험수목 관리대장";
+const PHOTO_FOLDER = "위험수목 점검사진";
+
+const HEADERS = [
+  "관리번호", "수목명", "점검일", "관리위치",
+  "점검자", "수목크기", "위험등급", "변화상태",
+  "조치상태", "위험요소", "점검의견", "관리계획",
+  "점검전사진ID", "점검후사진ID"
+];
+
+function getSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHEET_NAME);
+
+  if (!sheet) sheet = ss.insertSheet(SHEET_NAME);
+
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(HEADERS);
+  }
+
+  return sheet;
+}
+
+function output(obj, callback) {
+  const json = JSON.stringify(obj);
+
+  if (callback) {
+    return ContentService.createTextOutput(
+      callback + "(" + json + ");"
+    ).setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+
+  return ContentService.createTextOutput(json)
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+// 구글시트 자료 조회
+function doGet(e) {
+  const callback = e.parameter.callback;
+
+  try {
+    const sheet = getSheet();
+    const values = sheet.getDataRange().getValues();
+
+    const folderIterator = DriveApp.getFoldersByName(PHOTO_FOLDER);
+    const folder = folderIterator.hasNext()
+      ? folderIterator.next() : null;
+
+    const records = values.slice(1).map(row => {
+      const beforeId = String(row[12] || "");
+      const afterId = String(row[13] || "");
+
+      return {
+        code: String(row[0] || ""),
+        tree: String(row[1] || ""),
+        date: row[2] instanceof Date
+          ? Utilities.formatDate(
+              row[2],
+              Session.getScriptTimeZone(),
+              "yyyy-MM-dd"
+            )
+          : String(row[2] || ""),
+        location: String(row[3] || ""),
+        inspector: String(row[4] || ""),
+        size: String(row[5] || ""),
+        grade: String(row[6] || "정상"),
+        change: String(row[7] || "변화 없음"),
+        action: String(row[8] || "미조치"),
+        risks: String(row[9] || "")
+          .split(", ").filter(Boolean),
+        opinion: String(row[10] || ""),
+        plan: String(row[11] || ""),
+        before: beforeId
+          ? "https://drive.google.com/thumbnail?id=" +
+            encodeURIComponent(beforeId) + "&sz=w1200"
+          : "",
+        after: afterId
+          ? "https://drive.google.com/thumbnail?id=" +
+            encodeURIComponent(afterId) + "&sz=w1200"
+          : ""
+      };
+    });
+
+    return output({
+      success: true,
+      records: records
+    }, callback);
+
+  } catch (error) {
+    return output({
+      success: false,
+      message: error.message
+    }, callback);
+  }
+}
+
+// 사진 저장
+function savePhoto(value, code, type) {
+  if (!value) return "";
+
+  // 기존 사진 주소는 그대로 유지
+  if (value.startsWith("https://drive.google.com/thumbnail")) {
+    const match = value.match(/[?&]id=([^&]+)/);
+    if (match) return decodeURIComponent(match[1]);
+  }
+
+  if (!value.startsWith("data:image/")) return "";
+
+  const match = value.match(
+    /^data:(image\/[^;]+);base64,(.+)$/
+  );
+
+  if (!match) throw new Error("사진 형식이 올바르지 않습니다.");
+
+  const mime = match[1];
+  const bytes = Utilities.base64Decode(match[2]);
+
+  const folders = DriveApp.getFoldersByName(PHOTO_FOLDER);
+  const folder = folders.hasNext()
+    ? folders.next()
+    : DriveApp.createFolder(PHOTO_FOLDER);
+
+  const blob = Utilities.newBlob(
+    bytes,
+    mime,
+    code + "_" + type + "_" + Date.now()
+  );
+
+  const file = folder.createFile(blob);
+
+  // 같은 Google 계정으로 사용하는 사진 미리보기
+  return file.getId();
+}
+
+// 신규 등록 / 수정 / 삭제
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+
+  try {
+    const data = JSON.parse(e.postData.contents);
+    const sheet = getSheet();
+    const values = sheet.getDataRange().getValues();
+
+    const rowIndex = values.findIndex(
+      (row, index) =>
+        index > 0 &&
+        String(row[0]).trim() === String(data.code).trim()
+    );
+
+    // 삭제
+    if (data.action === "delete") {
+      if (rowIndex > 0) {
+        sheet.deleteRow(rowIndex + 1);
+      }
+
+      return output({ success: true });
+    }
+
+    if (!data.code || !data.tree) {
+      throw new Error("관리번호와 수목명은 필수입니다.");
+    }
+
+    // 기존 사진 ID 보존
+    const oldBefore = rowIndex > 0
+      ? String(values[rowIndex][12] || "") : "";
+
+    const oldAfter = rowIndex > 0
+      ? String(values[rowIndex][13] || "") : "";
+
+    const before = data.before
+      ? savePhoto(data.before, data.code, "점검전")
+      : oldBefore;
+
+    const after = data.after
+      ? savePhoto(data.after, data.code, "점검후")
+      : oldAfter;
+
+    const row = [
+      data.code,
+      data.tree,
+      data.date || "",
+      data.location || "",
+      data.inspector || "",
+      data.size || "",
+      data.grade || "정상",
+      data.change || "변화 없음",
+      data.action || "미조치",
+      (data.risks || []).join(", "),
+      data.opinion || "",
+      data.plan || "",
+      before,
+      after
+    ];
+
+    if (rowIndex > 0) {
+      // 관리번호가 같으면 기존 행 수정
+      sheet.getRange(
+        rowIndex + 1, 1, 1, HEADERS.length
+      ).setValues([row]);
+    } else {
+      // 관리번호가 없으면 신규 등록
+      sheet.appendRow(row);
+    }
+
+    return output({ success: true });
+
+  } catch (error) {
+    return output({
+      success: false,
+      message: error.message
+    });
+
+  } finally {
+    lock.releaseLock();
+  }
+}
