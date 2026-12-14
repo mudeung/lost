@@ -290,7 +290,7 @@ function saveRecord(){
  else data.push(item);
  localStorage.setItem('treeRecords',JSON.stringify(data));
  alert('수목 관리정보가 저장되었습니다.');
- resetForm();render();
+ resetForm();render();renderAIHistory();
 }
 
 function resetForm(){
