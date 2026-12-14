@@ -1,1 +1,428 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>위험수목 관리 시스템</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f4f2;color:#26352d;font-family:Arial,"Malgun Gothic",sans-serif}
+header{background:#205b43;color:white;padding:22px 5%;font-size:23px;font-weight:bold}
+header small{display:block;font-size:12px;font-weight:normal;margin-top:7px;color:#d6eadc}
+main{max-width:1200px;margin:25px auto;padding:0 15px}
+.card{background:white;border-radius:12px;padding:20px;margin-bottom:18px;box-shadow:0 2px 9px #0000000c}
+h2{font-size:18px;margin:0 0 17px;color:#205b43}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}
+label{font-size:13px;font-weight:bold;display:block;margin-bottom:6px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #d4ddd6;border-radius:6px;font-size:14px;background:white}
+textarea{min-height:75px;resize:vertical}
+.field{margin-bottom:12px}
+.photos{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.photo{border:2px dashed #c7d8cc;border-radius:10px;padding:12px;text-align:center}
+.photo img{width:100%;height:260px;object-fit:contain;background:#f5f6f5;margin-top:10px}
+.photo input{margin-top:10px}
+.checks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.checks label{font-weight:normal;background:#f4f7f4;padding:11px;border-radius:6px}
+button{border:0;border-radius:6px;padding:11px 18px;cursor:pointer;font-weight:bold}
+.primary{background:#205b43;color:white}
+.secondary{background:#e6eee8;color:#205b43}
+.danger{background:#fbe9e7;color:#b83227}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:11px 8px;border-bottom:1px solid #e5eae6;text-align:left}
+th{background:#f2f6f3}
+.status{padding:5px 9px;border-radius:20px;font-weight:bold;white-space:nowrap}
+.정상{background:#dff3e5;color:#207344}
+.관심{background:#e5efff;color:#285b9c}
+.주의{background:#fff1cc;color:#986500}
+.위험{background:#ffe0d9;color:#b33c27}
+.긴급{background:#b83227;color:white}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat{padding:15px;background:#f3f7f4;border-radius:9px;text-align:center}
+.stat strong{display:block;font-size:26px;color:#205b43;margin-top:7px}
+@media(max-width:700px){
+.grid,.photos,.checks{grid-template-columns:1fr}
+.stats{grid-template-columns:repeat(2,1fr)}
+.photo img{height:200px}
+}
+@media print{
+header .no-print,.no-print{display:none!important}
+body{background:white}
+.card{box-shadow:none;border:1px solid #ddd;break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header>
+🌳 위험수목 관리 시스템
+<small>전·후 사진 비교 및 위험도 평가 관리대장</small>
+</header>
+
+<main>
+
+<section class="card">
+<h2>📊 위험수목 관리 현황</h2>
+<div class="stats">
+<div class="stat">전체 수목<strong id="total">0</strong></div>
+<div class="stat">정상·관심<strong id="safe">0</strong></div>
+<div class="stat">주의·위험<strong id="warning">0</strong></div>
+<div class="stat">긴급<strong id="urgent">0</strong></div>
+</div>
+</section>
+
+<section class="card">
+<h2>① 수목 기본정보</h2>
+<div class="grid">
+<div class="field">
+<label>관리번호</label>
+<input id="code" placeholder="예: T-2026-001">
+</div>
+<div class="field">
+<label>수목명 / 수종</label>
+<input id="tree" placeholder="예: 느티나무">
+</div>
+<div class="field">
+<label>점검일자</label>
+<input type="date" id="date">
+</div>
+<div class="field">
+<label>관리 위치</label>
+<input id="location" placeholder="예: 공원 입구 우측">
+</div>
+<div class="field">
+<label>점검자</label>
+<input id="inspector" placeholder="점검자 이름">
+</div>
+<div class="field">
+<label>수목 크기 / 수령</label>
+<input id="size" placeholder="예: 높이 15m, 흉고직경 60cm">
+</div>
+</div>
+</section>
+
+<section class="card">
+<h2>② 전·후 사진 비교</h2>
+<div class="photos">
+<div class="photo">
+<strong>점검 전 사진</strong>
+<input type="file" accept="image/*" id="before" onchange="preview(this,'beforeImg')">
+<img id="beforeImg" alt="점검 전 사진">
+</div>
+<div class="photo">
+<strong>점검 후 사진</strong>
+<input type="file" accept="image/*" id="after" onchange="preview(this,'afterImg')">
+<img id="afterImg" alt="점검 후 사진">
+</div>
+</div>
+<p style="font-size:12px;color:#78847b">※ 동일한 위치와 촬영 방향에서 촬영하면 변화 비교에 유리합니다.</p>
+</section>
+
+<section class="card">
+<h2>③ 위험요소 점검</h2>
+<div class="checks">
+<label><input type="checkbox" class="risk" value="수목 기울어짐"> 수목 기울어짐</label>
+<label><input type="checkbox" class="risk" value="줄기 균열"> 줄기 균열</label>
+<label><input type="checkbox" class="risk" value="줄기 공동 및 부후"> 줄기 공동 및 부후</label>
+<label><input type="checkbox" class="risk" value="뿌리 들림"> 뿌리 들림</label>
+<label><input type="checkbox" class="risk" value="가지 파손"> 가지 파손</label>
+<label><input type="checkbox" class="risk" value="고사 및 쇠약"> 고사 및 쇠약</label>
+<label><input type="checkbox" class="risk" value="수관 불균형"> 수관 불균형</label>
+<label><input type="checkbox" class="risk" value="병충해 피해"> 병충해 피해</label>
+<label><input type="checkbox" class="risk" value="주변 시설물 피해 우려"> 주변 시설물 피해 우려</label>
+</div>
+<div class="grid" style="margin-top:18px">
+<div class="field">
+<label>위험도 평가</label>
+<select id="grade">
+<option>정상</option>
+<option>관심</option>
+<option>주의</option>
+<option>위험</option>
+<option>긴급</option>
+</select>
+</div>
+<div class="field">
+<label>전·후 변화 상태</label>
+<select id="change">
+<option>변화 없음</option>
+<option>개선됨</option>
+<option>악화됨</option>
+<option>신규 위험요소 발견</option>
+<option>추가 확인 필요</option>
+</select>
+</div>
+<div class="field">
+<label>조치 상태</label>
+<select id="actionStatus">
+<option>미조치</option>
+<option>조치 예정</option>
+<option>조치 완료</option>
+<option>전문가 정밀진단 필요</option>
+</select>
+</div>
+</div>
+<div class="field">
+<label>점검 의견 및 위험성 판단</label>
+<textarea id="opinion" placeholder="사진 비교 결과, 균열 확대 여부, 기울기 변화, 가지 파손 등 기록"></textarea>
+</div>
+<div class="field">
+<label>향후 조치 및 관리 계획</label>
+
+<div class="card" style="background:#f0f6f2;border:1px solid #cbded0">
+  <h2>🤖 AI 위험수목 분석</h2>
+  <p style="font-size:13px;color:#64756a">
+    수목 기본정보, 위험요소 및 전·후 사진을 종합하여
+    AI가 예비 위험성 분석과 관리방안을 작성합니다.
+  </p>
+
+  <div class="actions">
+    <button type="button" class="primary" onclick="analyzeTree()">
+      🤖 AI 종합 분석 시작
+    </button>
+  </div>
+
+  <div id="aiLoading" style="display:none;padding:15px;color:#205b43">
+    AI가 수목 정보를 분석하고 있습니다...
+  </div>
+
+  <div id="aiResult" style="display:none;margin-top:15px;
+    padding:15px;background:white;border-radius:8px">
+    <h3 style="color:#205b43">AI 분석 결과</h3>
+    <div id="aiContent" style="white-space:pre-wrap;
+      line-height:1.8;font-size:14px"></div>
+    <div class="actions">
+      <button type="button" class="secondary"
+        onclick="applyAIResult()">
+        분석 결과 입력란에 반영
+      </button>
+    </div>
+  </div>
+</div>
+
+<textarea id="plan" placeholder="예: 정밀진단 의뢰, 가지 정비, 출입통제 검토, 정기 모니터링"></textarea>
+</div>
+<div class="actions no-print">
+<button class="primary" onclick="saveRecord()">저장하기</button>
+<button class="secondary" onclick="resetForm()">새로운 수목 등록</button>
+<button class="secondary" onclick="window.print()">인쇄 / PDF 저장</button>
+</div>
+</section>
+
+<section class="card">
+<h2>④ 위험수목 관리대장</h2>
+<div class="grid no-print">
+<div class="field">
+<label>위험등급 검색</label>
+<select id="filter" onchange="render()">
+<option value="">전체 보기</option>
+<option>정상</option><option>관심</option>
+<option>주의</option><option>위험</option><option>긴급</option>
+</select>
+</div>
+<div class="field">
+<label>수목명 검색</label>
+<input id="search" oninput="render()" placeholder="수목명 또는 관리번호">
+</div>
+</div>
+<div style="overflow-x:auto">
+<table>
+<thead>
+<tr>
+<th>관리번호</th><th>수목명</th><th>점검일</th>
+<th>위험도</th><th>변화 상태</th><th>조치 상태</th><th>관리</th>
+</tr>
+</thead>
+<tbody id="records"></tbody>
+</table>
+</div>
+<p class="no-print" style="font-size:12px;color:#888">
+※ 등록된 자료는 현재 브라우저의 저장공간에 보관됩니다.
+</p>
+</section>
+
+</main>
+
+<script>
+let data=JSON.parse(localStorage.getItem('treeRecords')||'[]');
+let beforeData='',afterData='',editing=-1;
+
+function preview(input,target){
+ const file=input.files[0];
+ if(!file)return;
+ const reader=new FileReader();
+ reader.onload=e=>{
+   if(target==='beforeImg')beforeData=e.target.result;
+   else afterData=e.target.result;
+   document.getElementById(target).src=e.target.result;
+ };
+ reader.readAsDataURL(file);
+}
+
+function saveRecord(){
+ const v=id=>document.getElementById(id).value;
+ if(!v('code')||!v('tree')){
+   alert('관리번호와 수목명을 입력하세요.');return;
+ }
+ const item={
+ code:v('code'),tree:v('tree'),date:v('date'),
+ location:v('location'),inspector:v('inspector'),
+ size:v('size'),grade:v('grade'),change:v('change'),
+ action:v('actionStatus'),opinion:v('opinion'),
+ plan:v('plan'),
+ risks:[...document.querySelectorAll('.risk:checked')].map(x=>x.value),
+ before:beforeData,after:afterData
+ };
+ if(editing>=0)data[editing]=item;
+ else data.push(item);
+ localStorage.setItem('treeRecords',JSON.stringify(data));
+ alert('수목 관리정보가 저장되었습니다.');
+ resetForm();render();
+}
+
+function resetForm(){
+ document.querySelectorAll('input,textarea').forEach(x=>{
+ if(x.type==='checkbox')x.checked=false;
+ else if(x.type!=='file')x.value='';
+ });
+ document.getElementById('grade').value='정상';
+ document.getElementById('change').value='변화 없음';
+ document.getElementById('actionStatus').value='미조치';
+ document.getElementById('beforeImg').src='';
+ document.getElementById('afterImg').src='';
+ beforeData='';afterData='';editing=-1;
+}
+
+function render(){
+ const f=document.getElementById('filter').value;
+ const s=document.getElementById('search').value.toLowerCase();
+ const filtered=data.map((x,i)=>({...x,index:i})).filter(x=>
+ (!f||x.grade===f)&&
+ (!s||(x.tree+x.code).toLowerCase().includes(s))
+ );
+ document.getElementById('records').innerHTML=filtered.map(x=>`
+ <tr>
+ <td>${esc(x.code)}</td><td>${esc(x.tree)}</td>
+ <td>${esc(x.date)}</td>
+ <td><span class="status ${x.grade}">${esc(x.grade)}</span></td>
+ <td>${esc(x.change)}</td><td>${esc(x.action)}</td>
+ <td>
+ <button class="secondary" onclick="editRecord(${x.index})">보기/수정</button>
+ <button class="danger" onclick="deleteRecord(${x.index})">삭제</button>
+ </td></tr>`).join('')||'<tr><td colspan="7">등록된 자료가 없습니다.</td></tr>';
+ document.getElementById('total').textContent=data.length;
+ document.getElementById('safe').textContent=data.filter(x=>['정상','관심'].includes(x.grade)).length;
+ document.getElementById('warning').textContent=data.filter(x=>['주의','위험'].includes(x.grade)).length;
+ document.getElementById('urgent').textContent=data.filter(x=>x.grade==='긴급').length;
+}
+
+function esc(s=''){
+ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function editRecord(i){
+ const x=data[i];editing=i;
+ ['code','tree','date','location','inspector','size','grade'].forEach(k=>document.getElementById(k).value=x[k]||'');
+ document.getElementById('change').value=x.change;
+ document.getElementById('actionStatus').value=x.action;
+ document.getElementById('opinion').value=x.opinion;
+ document.getElementById('plan').value=x.plan;
+ document.querySelectorAll('.risk').forEach(c=>c.checked=x.risks.includes(c.value));
+ beforeData=x.before||'';afterData=x.after||'';
+ document.getElementById('beforeImg').src=beforeData;
+ document.getElementById('afterImg').src=afterData;
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function deleteRecord(i){
+ if(!confirm('해당 수목 자료를 삭제하시겠습니까?'))return;
+ data.splice(i,1);
+ localStorage.setItem('treeRecords',JSON.stringify(data));
+ render();
+}
+
+
+let aiAnalysis = null;
+
+async function analyzeTree() {
+  const v = id => document.getElementById(id).value;
+
+  if (!v('tree')) {
+    alert('수목명을 먼저 입력하세요.');
+    return;
+  }
+
+  const risks = [...document.querySelectorAll('.risk:checked')]
+    .map(x => x.value);
+
+  const payload = {
+    code: v('code'),
+    tree: v('tree'),
+    date: v('date'),
+    location: v('location'),
+    size: v('size'),
+    grade: v('grade'),
+    change: v('change'),
+    action: v('actionStatus'),
+    risks,
+    opinion: v('opinion'),
+    plan: v('plan'),
+    beforeImage: beforeData,
+    afterImage: afterData
+  };
+
+  document.getElementById('aiLoading').style.display = 'block';
+  document.getElementById('aiResult').style.display = 'none';
+
+  try {
+    const response = await fetch('/api/tree-analysis', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (!response.ok) {
+      throw new Error('AI 분석 서버 응답 오류');
+    }
+
+    const result = await response.json();
+
+    aiAnalysis = result;
+
+    document.getElementById('aiContent').textContent =
+      result.analysis || '분석 결과가 없습니다.';
+
+    document.getElementById('aiResult').style.display = 'block';
+
+  } catch (error) {
+    alert('AI 분석에 실패했습니다. AI 서버 연결을 확인하세요.');
+    console.error(error);
+  } finally {
+    document.getElementById('aiLoading').style.display = 'none';
+  }
+}
+
+function applyAIResult() {
+  if (!aiAnalysis) return;
+
+  document.getElementById('opinion').value =
+    aiAnalysis.opinion || aiAnalysis.analysis || '';
+
+  document.getElementById('plan').value =
+    aiAnalysis.plan || '';
+
+  if (aiAnalysis.grade) {
+    document.getElementById('grade').value =
+      aiAnalysis.grade;
+  }
+
+  alert('AI 분석 결과를 입력란에 반영했습니다.');
+}
+
+
+render();
+</script>
+</body>
+</html>
 
