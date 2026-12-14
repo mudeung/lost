@@ -196,6 +196,20 @@ body{background:white}
         분석 결과 입력란에 반영
       </button>
     </div>
+    
+<div class="actions">
+  <button type="button" class="primary"
+    onclick="exportAIReport()">
+    📄 AI 분석 PDF 보고서
+  </button>
+</div>
+
+<h3>📚 수목별 AI 분석 이력</h3>
+<div id="aiHistory"
+  style="background:#f7f9f7;padding:12px;border-radius:8px">
+  저장된 AI 분석 이력이 없습니다.
+</div>
+
   </div>
 </div>
 
@@ -341,85 +355,262 @@ function deleteRecord(i){
 }
 
 
+
+const API_BASE_URL = "https://YOUR-SERVICE.onrender.com";
+
 let aiAnalysis = null;
+
+function getAIHistory() {
+  return JSON.parse(
+    localStorage.getItem("treeAIHistory") || "[]"
+  );
+}
 
 async function analyzeTree() {
   const v = id => document.getElementById(id).value;
 
-  if (!v('tree')) {
-    alert('수목명을 먼저 입력하세요.');
+  if (!v("tree") || !v("code")) {
+    alert("관리번호와 수목명을 입력하세요.");
     return;
   }
 
-  const risks = [...document.querySelectorAll('.risk:checked')]
-    .map(x => x.value);
+  if (!beforeData && !afterData &&
+      !document.querySelector(".risk:checked")) {
+    alert("사진 또는 위험요소를 입력해 주세요.");
+    return;
+  }
 
   const payload = {
-    code: v('code'),
-    tree: v('tree'),
-    date: v('date'),
-    location: v('location'),
-    size: v('size'),
-    grade: v('grade'),
-    change: v('change'),
-    action: v('actionStatus'),
-    risks,
-    opinion: v('opinion'),
-    plan: v('plan'),
+    code: v("code"),
+    tree: v("tree"),
+    date: v("date"),
+    location: v("location"),
+    size: v("size"),
+    grade: v("grade"),
+    change: v("change"),
+    action: v("actionStatus"),
+    risks: [...document.querySelectorAll(".risk:checked")]
+      .map(x => x.value),
+    opinion: v("opinion"),
+    plan: v("plan"),
     beforeImage: beforeData,
     afterImage: afterData
   };
 
-  document.getElementById('aiLoading').style.display = 'block';
-  document.getElementById('aiResult').style.display = 'none';
+  const loading = document.getElementById("aiLoading");
+  const resultBox = document.getElementById("aiResult");
+  const content = document.getElementById("aiContent");
+
+  loading.style.display = "block";
+  resultBox.style.display = "none";
 
   try {
-    const response = await fetch('/api/tree-analysis', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(payload)
-    });
+    const response = await fetch(
+      API_BASE_URL + "/api/tree-analysis",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+      }
+    );
 
     if (!response.ok) {
-      throw new Error('AI 분석 서버 응답 오류');
+      throw new Error("서버 오류: " + response.status);
     }
 
-    const result = await response.json();
+    aiAnalysis = await response.json();
 
-    aiAnalysis = result;
+    content.textContent =
+      "AI 추천 위험등급: " + aiAnalysis.grade +
+      "\n\n종합 분석\n" + aiAnalysis.analysis +
+      "\n\n관찰 사항\n" +
+      (aiAnalysis.observations || []).join("\n") +
+      "\n\n분석 신뢰도: " + aiAnalysis.confidence +
+      "\n\n분석 한계\n" +
+      (aiAnalysis.limitations || []).join("\n");
 
-    document.getElementById('aiContent').textContent =
-      result.analysis || '분석 결과가 없습니다.';
+    resultBox.style.display = "block";
 
-    document.getElementById('aiResult').style.display = 'block';
+    // 수목별 AI 분석 이력 저장
+    const history = getAIHistory();
+
+    history.unshift({
+      id: Date.now(),
+      code: v("code"),
+      tree: v("tree"),
+      date: v("date"),
+      grade: aiAnalysis.grade,
+      analysis: aiAnalysis.analysis,
+      opinion: aiAnalysis.opinion,
+      plan: aiAnalysis.plan,
+      observations: aiAnalysis.observations,
+      limitations: aiAnalysis.limitations,
+      confidence: aiAnalysis.confidence
+    });
+
+    localStorage.setItem(
+      "treeAIHistory",
+      JSON.stringify(history)
+    );
+
+    renderAIHistory();
 
   } catch (error) {
-    alert('AI 분석에 실패했습니다. AI 서버 연결을 확인하세요.');
     console.error(error);
+    alert(
+      "AI 연결에 실패했습니다.\n" +
+      "서버 주소, 서버 상태 및 API 키를 확인하세요."
+    );
   } finally {
-    document.getElementById('aiLoading').style.display = 'none';
+    loading.style.display = "none";
   }
 }
 
 function applyAIResult() {
   if (!aiAnalysis) return;
 
-  document.getElementById('opinion').value =
-    aiAnalysis.opinion || aiAnalysis.analysis || '';
+  document.getElementById("opinion").value =
+    aiAnalysis.opinion || "";
 
-  document.getElementById('plan').value =
-    aiAnalysis.plan || '';
+  document.getElementById("plan").value =
+    aiAnalysis.plan || "";
 
-  if (aiAnalysis.grade) {
-    document.getElementById('grade').value =
+  const grades = [
+    "정상", "관심", "주의", "위험", "긴급"
+  ];
+
+  if (grades.includes(aiAnalysis.grade)) {
+    document.getElementById("grade").value =
       aiAnalysis.grade;
   }
 
-  alert('AI 분석 결과를 입력란에 반영했습니다.');
+  alert("AI 분석 결과를 반영했습니다. 담당자가 최종 확인하세요.");
 }
 
+// AI 분석 이력 표시
+function renderAIHistory() {
+  const box = document.getElementById("aiHistory");
+  if (!box) return;
+
+  const code = document.getElementById("code").value;
+  const history = getAIHistory()
+    .filter(x => !code || x.code === code);
+
+  box.textContent = "";
+
+  if (!history.length) {
+    box.textContent = "저장된 AI 분석 이력이 없습니다.";
+    return;
+  }
+
+  history.forEach(item => {
+    const div = document.createElement("div");
+    div.style.cssText =
+      "padding:12px;border-bottom:1px solid #ddd";
+
+    const title = document.createElement("strong");
+    title.textContent =
+      `${item.date || "날짜 미입력"} / ${item.grade}`;
+
+    const detail = document.createElement("p");
+    detail.textContent = item.analysis;
+
+    div.append(title, detail);
+    box.appendChild(div);
+  });
+}
+
+// PDF 보고서 생성: 브라우저 인쇄 기능으로 PDF 저장
+function exportAIReport() {
+  if (!aiAnalysis) {
+    alert("먼저 AI 분석을 진행하세요.");
+    return;
+  }
+
+  const v = id => document.getElementById(id).value;
+
+  const win = window.open("", "_blank");
+
+  if (!win) {
+    alert("팝업을 허용한 후 다시 시도하세요.");
+    return;
+  }
+
+  const escHTML = s => String(s || "").replace(
+    /[&<>"']/g,
+    c => ({
+      "&":"&amp;", "<":"&lt;", ">":"&gt;",
+      '"':"&quot;", "'":"&#39;"
+    })[c]
+  );
+
+  const photo = (title, data) => data
+    ? `<h3>${title}</h3><img src="${data}"
+         style="width:100%;max-height:350px;object-fit:contain">`
+    : "";
+
+  win.document.write(`
+    <!DOCTYPE html>
+    <html lang="ko">
+    <head>
+      <meta charset="UTF-8">
+      <title>위험수목 AI 분석보고서</title>
+      <style>
+        body{font-family:Arial,sans-serif;color:#26352d;
+          padding:30px;line-height:1.7}
+        h1,h2{color:#205b43}
+        .section{border:1px solid #ddd;padding:15px;
+          margin:15px 0;break-inside:avoid}
+        @media print{button{display:none}}
+      </style>
+    </head>
+    <body>
+      <h1>위험수목 AI 분석보고서</h1>
+      <p>분석일: ${new Date().toLocaleString("ko-KR")}</p>
+      <div class="section">
+        <h2>수목 기본정보</h2>
+        관리번호: ${escHTML(v("code"))}<br>
+        수목명: ${escHTML(v("tree"))}<br>
+        점검일: ${escHTML(v("date"))}<br>
+        위치: ${escHTML(v("location"))}<br>
+        점검자: ${escHTML(v("inspector"))}<br>
+        크기: ${escHTML(v("size"))}
+      </div>
+      <div class="section">
+        <h2>사진 비교</h2>
+        ${photo("점검 전 사진", beforeData)}
+        ${photo("점검 후 사진", afterData)}
+      </div>
+      <div class="section">
+        <h2>AI 분석 결과</h2>
+        추천등급: ${escHTML(aiAnalysis.grade)}<br>
+        분석 신뢰도: ${escHTML(aiAnalysis.confidence)}<br>
+        <p>${escHTML(aiAnalysis.analysis)}</p>
+      </div>
+      <div class="section">
+        <h2>점검 의견</h2>
+        ${escHTML(aiAnalysis.opinion)}
+      </div>
+      <div class="section">
+        <h2>향후 조치계획</h2>
+        ${escHTML(aiAnalysis.plan)}
+      </div>
+      <div class="section">
+        <h2>분석 한계 및 추가 확인사항</h2>
+        ${escHTML((aiAnalysis.limitations || []).join("\n"))}
+      </div>
+      <p>※ AI 분석은 참고자료이며 최종 위험등급과 조치사항은
+      담당자 및 수목 전문가의 현장 확인을 통해 결정합니다.</p>
+      <button onclick="window.print()">PDF 저장 / 인쇄</button>
+    </body>
+    </html>
+  `);
+
+  win.document.close();
+  win.onload = () => win.print();
+}
 
 render();
 </script>
